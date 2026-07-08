@@ -42,6 +42,9 @@ from wissai.model_loader import (  # noqa: E402
 from wissai.preprocessing import create_windows  # noqa: E402
 
 SAMPLE_CSV_PATH = PROJECT_ROOT / "Data" / "sample" / "sample_eeg.csv"
+IMPROVEMENT_SUMMARY_PATH = (
+    PROJECT_ROOT / "docs" / "experiments" / "private_10_command_improvement_summary.md"
+)
 
 
 def _relative(path: Path | None) -> str:
@@ -372,6 +375,27 @@ def _render_overview(labels: list[str], artifact_error: ArtifactError | None) ->
             "Roadmap",
             "warning",
         )
+
+    st.divider()
+    _render_research_results()
+
+
+def _render_research_results() -> None:
+    summary_doc = _relative(IMPROVEMENT_SUMMARY_PATH)
+    with st.container(border=True):
+        st.subheader("Research Results")
+        st.markdown(
+            """
+            Private aggregate 10-command grouped-CV research reached macro F1 `0.726` with an
+            exploratory classical model. Raw EEG remains private, and this is not production
+            reliability, clinical readiness, assistive readiness, or real-time hardware evidence.
+            """
+        )
+        cols = st.columns(3)
+        cols[0].metric("Best macro F1", "0.726", "Grouped recording-level CV")
+        cols[1].metric("Commands", "10", "Aggregate private evaluation")
+        cols[2].metric("Raw EEG", "Private", "Synthetic public sample only")
+        st.markdown(f"[Read the aggregate improvement summary]({summary_doc}).")
 
 
 def _render_artifact_panel(

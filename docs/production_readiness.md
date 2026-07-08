@@ -1,6 +1,7 @@
 # Production Readiness Checklist
 
-Status values: Complete, Partial, Missing, Not applicable.
+Status values: Complete, Partial, Partial/Improving, Partial, promising, Missing, Missing/Not yet,
+Insufficient, Deferred, Not applicable.
 
 | Area | Status | Evidence / Notes |
 |---|---|---|
@@ -12,6 +13,11 @@ Status values: Complete, Partial, Missing, Not applicable.
 | Tests | Complete | Current pytest suite covers schema, preprocessing, inference, loaders, evaluation, and app import. |
 | CI | Complete | GitHub Actions runs compile, ruff, format check, and tests. |
 | Model governance | Partial | Model card/checksum manifest exist; recording-level baseline reporting has started; provenance and promotion criteria remain incomplete. |
+| Research evaluation | Partial/Improving | Private aggregate 10-command grouped-CV reporting exists, with macro F1 improved from `0.572` to `0.726`; no raw EEG is public. |
+| 10-command signal evidence | Partial, promising | Classical grouped-CV results show useful signal, but the dataset is still small and weak labels remain. |
+| Production model reliability | Missing/Not yet | No production-grade reliability, calibration, independent holdout, monitoring, or governed artefact promotion has been established. |
+| Data scale | Insufficient | Current private aggregate result uses 50 recordings, which is not enough for strong production claims. |
+| Deep learning | Deferred | Deep learning is not the main claim until there are more recordings, multiple sessions, and stronger preprocessing parity. |
 | Data governance | Partial | Synthetic public sample exists; full raw EEG CSV release status still needs manual review. |
 | Security/privacy | Partial | Secret/local artefact ignores exist; formal historical secret scan is not complete. |
 | Deployment | Partial | Local deployment instructions exist; hosted deployment/Docker not configured. |
@@ -26,6 +32,8 @@ Status values: Complete, Partial, Missing, Not applicable.
 - Provide hosted or intentionally committed model artefacts if public inference is expected.
 - Expand aggregate evaluation reports with more recordings, recording-level or stricter grouping,
   macro F1, per-label error analysis, and independent holdout data before strong public claims.
+- Treat the improved 10-command result as exploratory until data scale, preprocessing parity,
+  confidence/rejection policy, and model registry promotion criteria are stronger.
 - Add deployment artefacts such as Dockerfile or hosted demo configuration if needed.
 - Review notebooks before committing modified notebook outputs.
 - Optional: add screenshots or a short demo GIF after the app is run locally.

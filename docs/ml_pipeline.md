@@ -76,10 +76,28 @@ A private aggregate baseline has been evaluated with 50 private recordings, 10 l
 28 channel-stat features, and 5-fold class-balanced recording-level CV. The best lightweight model
 was Random Forest with accuracy `0.634`, macro F1 `0.572`, and weighted F1 `0.590`.
 
-This is a serious baseline result, not a production claim. Small EEG datasets need careful
-interpretation because per-label estimates can move substantially when only a few recordings are
-available per class. See
+This is a serious historical baseline result, not a production claim. Small EEG datasets need
+careful interpretation because per-label estimates can move substantially when only a few
+recordings are available per class. See
 [docs/experiments/private_10_command_baseline_summary.md](experiments/private_10_command_baseline_summary.md).
+
+A later private improvement phase used aggregate reporting only and improved macro F1 from `0.572`
+to `0.726` with an ExtraTreesClassifier, clipped preprocessing, shorter overlapping windows, and
+extended statistical features. See
+[docs/experiments/private_10_command_improvement_summary.md](experiments/private_10_command_improvement_summary.md).
+
+## Systematic Ablation Discipline
+
+EEG model results should move through controlled ablations rather than isolated one-off runs. The
+main search axes are preprocessing, window size and step, feature family, classifier family, and
+model parameters. Changing these systematically makes it possible to identify which part of the
+pipeline actually improved macro F1 and which labels remain unstable.
+
+Classical baselines remain the main scientific benchmark for the current data scale. They are
+easier to audit, easier to evaluate under grouped splits, and less likely to hide overfitting on a
+small number of recordings. Deep learning can be tested later as a comparison, but it should not be
+the central claim until there are substantially more recordings per command, multiple sessions, and
+documented preprocessing parity across training, replay, and inference.
 
 ## Current Boundaries
 

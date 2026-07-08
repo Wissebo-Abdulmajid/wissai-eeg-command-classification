@@ -4,6 +4,11 @@ This page documents a private EEG baseline experiment using aggregate results on
 release raw EEG rows, private file paths, private inventory JSON, file hashes, individual recording
 metadata, notebooks, arrays, or model binaries.
 
+**Historical baseline note:** A later improvement phase raised macro F1 from `0.572` to `0.726`
+under the same public-safe aggregate reporting boundary. This page remains the historical baseline.
+See
+[Private 10-Command Baseline Improvement Summary](private_10_command_improvement_summary.md).
+
 ## Dataset Summary
 
 The private experiment used 50 EEG CSV recordings across 10 command labels:

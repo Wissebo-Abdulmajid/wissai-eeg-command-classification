@@ -219,13 +219,19 @@ The Streamlit dashboard can compute an evaluation view when saved local arrays s
 publish those legacy artefact metrics because the model provenance, evaluation split, and training
 pipeline still need formal documentation.
 
-A private 10-command baseline has now been evaluated using 5-fold class-balanced recording-level
-cross-validation over aggregate private data only. The best lightweight baseline was Random Forest
-with accuracy `0.634`, macro F1 `0.572`, and weighted F1 `0.590`. This is promising research
-evidence for an experimentally testable classifier, not a production-grade result. Raw EEG remains
-private; the public repo includes the evaluation framework, templates, synthetic sample data, and a
-public-safe aggregate summary:
-[docs/experiments/private_10_command_baseline_summary.md](docs/experiments/private_10_command_baseline_summary.md).
+### Private Research Results
+
+A private 10-command grouped-CV baseline exists using aggregate private data only. A later
+exploratory classical-model improvement reached macro F1 around `0.73` under recording-level
+cross-validation, improving the historical Random Forest baseline macro F1 from `0.572` to `0.726`.
+
+Raw EEG remains private. The public repository includes synthetic sample data, evaluation
+framework code, templates, and public-safe aggregate summaries only:
+[baseline summary](docs/experiments/private_10_command_baseline_summary.md) and
+[improvement summary](docs/experiments/private_10_command_improvement_summary.md).
+
+These results are research evidence, not production reliability, clinical readiness, assistive
+communication readiness, or real-time hardware evidence.
 
 ## Demo Media
 
@@ -239,7 +245,7 @@ Important limitations are documented in [docs/limitations.md](docs/limitations.m
 - not live streaming;
 - not medical or clinical-grade;
 - current demo artefact appears four-class;
-- private 10-command baseline performance is not production-grade;
+- private 10-command results are exploratory and not production-grade;
 - EEG performance can vary across subject, session, device placement, and noise;
 - training/inference preprocessing parity is still being formalised.
 
