@@ -25,12 +25,13 @@ def build_metrics_report(
     labels: list[str],
     model_metadata: dict[str, Any],
     config_summary: dict[str, Any],
+    evaluation_metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Create a serialisable metrics report without inventing unavailable results."""
 
     ordered_labels = sorted(set(labels))
     matrix = confusion_matrix(y_true, y_pred, labels=ordered_labels)
-    return {
+    report = {
         "status": "trained",
         "metrics": {
             "accuracy": float(accuracy_score(y_true, y_pred)),
@@ -50,6 +51,9 @@ def build_metrics_report(
         "model_metadata": model_metadata,
         "training_config": config_summary,
     }
+    if evaluation_metadata is not None:
+        report["evaluation"] = evaluation_metadata
+    return report
 
 
 def write_json_report(report: dict[str, Any], output_path: str | Path) -> None:

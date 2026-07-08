@@ -67,3 +67,22 @@ def test_training_runs_on_temporary_multiclass_csvs(tmp_path: Path) -> None:
     assert report["status"] == "trained"
     assert report["model_metadata"]["n_train_windows"] > 0
     assert (tmp_path / "reports" / "baseline.json").exists()
+
+
+def test_training_skips_grouped_cv_when_recordings_per_class_are_insufficient(
+    tmp_path: Path,
+) -> None:
+    data_path = tmp_path / "data"
+    data_path.mkdir()
+    _write_eeg_csv(data_path / "subject_go_trial.csv", offset=0.0)
+    _write_eeg_csv(data_path / "subject_stop_trial.csv", offset=5.0)
+    config_path = _write_training_config(tmp_path, data_path)
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    config["model"]["split_strategy"] = "class_balanced_recording_cv"
+    config["model"]["n_splits"] = 2
+    config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+
+    report = run_baseline_training(config_path)
+
+    assert report["status"] == "skipped"
+    assert "recordings per label" in report["reason"]

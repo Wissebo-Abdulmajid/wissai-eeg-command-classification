@@ -24,6 +24,24 @@ def test_build_metrics_report_contains_confusion_matrix() -> None:
     assert report["metrics"]["accuracy"] == 2 / 3
 
 
+def test_build_metrics_report_can_include_grouped_cv_metadata() -> None:
+    report = build_metrics_report(
+        y_true=["go", "stop"],
+        y_pred=["go", "go"],
+        labels=["go", "stop"],
+        model_metadata={"model_type": "test"},
+        config_summary={"experiment": "unit"},
+        evaluation_metadata={
+            "split_strategy": "recording_level_cv",
+            "n_splits": 2,
+            "folds": [{"fold": 0, "n_test_recordings": 1}],
+        },
+    )
+
+    assert report["evaluation"]["split_strategy"] == "recording_level_cv"
+    assert report["evaluation"]["folds"][0]["n_test_recordings"] == 1
+
+
 def test_write_json_report(tmp_path: Path) -> None:
     output_path = tmp_path / "report.json"
 

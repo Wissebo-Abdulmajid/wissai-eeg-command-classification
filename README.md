@@ -21,6 +21,7 @@ Implemented scope:
 - offline EEG CSV/sample inference;
 - teaching-mode walkthrough for public synthetic data;
 - config-driven dataset inventory and baseline training scaffolding;
+- recording-level cross-validation support for leakage-aware EEG evaluation;
 - replay/simulation runtime scaffolding for CSV streams;
 - research/evaluation dashboard in Streamlit;
 - model and label artefact discovery from local folders;
@@ -43,6 +44,7 @@ Future scope:
 - Config-driven ML pipeline foundation: [configs](configs)
 - Dataset inventory CLI: [scripts/inventory_data.py](scripts/inventory_data.py)
 - Baseline training CLI: [scripts/train_baseline.py](scripts/train_baseline.py)
+- Recording-level split helpers: [src/wissai/splitting.py](src/wissai/splitting.py)
 - EEG CSV schema validation: [src/wissai/data_schema.py](src/wissai/data_schema.py)
 - Sliding-window preprocessing: [src/wissai/preprocessing.py](src/wissai/preprocessing.py)
 - Replay/simulation runtime scaffold: [src/wissai/realtime](src/wissai/realtime)
@@ -183,8 +185,9 @@ Current productionised workflow:
 4. Run model inference when compatible artefacts are available locally.
 5. Show predictions and saved evaluation views.
 
-Historical notebooks contain broader experimentation, but that training workflow has not yet been
-converted into a reproducible production pipeline. See [docs/methodology.md](docs/methodology.md).
+Historical notebooks contain broader experimentation, but notebook-era metrics should not be used
+as public performance claims unless rebuilt with recording-level splits. See
+[docs/methodology.md](docs/methodology.md).
 
 ## ML Pipeline And Replay Runtime
 
@@ -194,6 +197,8 @@ The repository now includes first vertical slices for the long-term platform:
   sample data, and responsible data boundaries.
 - Reproducible ML pipeline: YAML configs, dataset inventory, baseline training, and JSON reporting
   provide a testable foundation.
+- Recording-level evaluation: grouped and class-balanced recording CV help prevent overlapping
+  windows from the same recording appearing in both train and test splits.
 - Replay-mode BCI runtime: CSV rows can be replayed through a stream and window buffer with an
   optional inference callback.
 - Production pathway: generated reports are kept out of git, model binaries are not saved by
@@ -211,8 +216,16 @@ future release is explicitly approved.
 
 The Streamlit dashboard can compute an evaluation view when saved local arrays such as
 `X_test_real.npy`, `y_test_real.npy`, and `label_classes.npy` are available. This README does not
-publish benchmark metrics yet because the model provenance, evaluation split, and training pipeline
-still need formal documentation.
+publish those legacy artefact metrics because the model provenance, evaluation split, and training
+pipeline still need formal documentation.
+
+A private 10-command baseline has now been evaluated using 5-fold class-balanced recording-level
+cross-validation over aggregate private data only. The best lightweight baseline was Random Forest
+with accuracy `0.634`, macro F1 `0.572`, and weighted F1 `0.590`. This is promising research
+evidence for an experimentally testable classifier, not a production-grade result. Raw EEG remains
+private; the public repo includes the evaluation framework, templates, synthetic sample data, and a
+public-safe aggregate summary:
+[docs/experiments/private_10_command_baseline_summary.md](docs/experiments/private_10_command_baseline_summary.md).
 
 ## Demo Media
 
@@ -226,11 +239,13 @@ Important limitations are documented in [docs/limitations.md](docs/limitations.m
 - not live streaming;
 - not medical or clinical-grade;
 - current demo artefact appears four-class;
+- private 10-command baseline performance is not production-grade;
 - EEG performance can vary across subject, session, device placement, and noise;
 - training/inference preprocessing parity is still being formalised.
 
 ## Roadmap
 
+- Expand the 10-command baseline with more approved recordings and recording-level evaluation.
 - Align model artefacts with the full 10-command dataset where supported.
 - Expand the reproducible training pipeline with approved datasets, documented preprocessing
   parity, calibration checks, and experiment tracking.

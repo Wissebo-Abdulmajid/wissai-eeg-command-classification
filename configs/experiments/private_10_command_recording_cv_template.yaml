@@ -1,0 +1,49 @@
+inherits: ../default.yaml
+
+experiment:
+  name: private_10_command_recording_cv_template
+  description: "Template for local private 10-command EEG baseline evaluation with recording-level CV."
+
+data:
+  input_path: "USER_SUPPLIED_PRIVATE_EEG_CSV_FOLDER"
+  label_mode: filename
+  labels:
+    - call
+    - cancel
+    - go
+    - help
+    - left
+    - no
+    - right
+    - select
+    - stop
+    - yes
+  privacy_notice: "Supply private EEG data locally only. Do not commit raw EEG, private inventories, derived arrays, notebooks with outputs, model binaries, or local report outputs."
+
+preprocessing:
+  window_size: 40
+  step_size: 20
+
+features:
+  type: channel_stats_28
+  description: "Per-channel mean, std, min, max, median, q25, and q75 over four EEG channels."
+
+evaluation:
+  split_strategy: class_balanced_recording_cv
+  n_splits: 5
+  rationale: "Keeps all windows from each recording in one fold to avoid overlap leakage."
+
+models:
+  - logistic_regression
+  - svm_rbf
+  - random_forest
+
+model:
+  type: random_forest
+  feature_set: channel_stats_28
+  split_strategy: class_balanced_recording_cv
+  n_splits: 5
+
+outputs:
+  report_path: "LOCAL_PRIVATE_REPORTS/private_10_command_recording_cv.local.json"
+  save_model: false
