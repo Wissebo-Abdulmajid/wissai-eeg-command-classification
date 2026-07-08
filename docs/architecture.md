@@ -16,22 +16,26 @@ User browser
 ## Core Modules
 
 - `src/wissai/config.py`: central paths, expected EEG columns, labels, and window defaults.
+- `src/wissai/config_loader.py`: YAML config loading and validation for reproducible pipelines.
+- `src/wissai/data_inventory.py`: CSV inventory and public-safe dataset reporting.
 - `src/wissai/data_schema.py`: user-facing EEG dataframe validation.
 - `src/wissai/preprocessing.py`: minimal inference-time windowing.
+- `src/wissai/training.py`: lightweight sklearn baseline pipeline for labelled CSV windows.
+- `src/wissai/reporting.py`: JSON metrics, class distribution, and confusion matrix reports.
 - `src/wissai/model_loader.py`: local model/label/test-array discovery and loading.
 - `src/wissai/inference.py`: prediction wrapper returning structured output.
 - `src/wissai/evaluation.py`: confusion matrix and classification-report helpers.
+- `src/wissai/realtime/`: replay/simulation stream, buffer, and runtime scaffolding.
 
-## Future Layer Not Implemented
+## Replay Runtime Implemented As Simulation
 
 ```text
-Live EEG device stream
-  -> stream buffer
-  -> online preprocessing
-  -> latency-aware inference
-  -> calibrated command output
+CSV replay stream
+  -> EEG window buffer
+  -> optional inference callback
+  -> structured runtime events
 ```
 
-This live streaming layer is future work and should not be claimed as implemented until code,
-tests, device documentation, and latency/error-handling evidence exist.
-
+This layer is replay/simulation only. Live hardware streaming remains future work and should not be
+claimed as implemented until device ingestion, latency handling, connection recovery, tests, and
+operational documentation exist.

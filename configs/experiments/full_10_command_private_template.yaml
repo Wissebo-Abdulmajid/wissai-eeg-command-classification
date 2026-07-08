@@ -1,0 +1,19 @@
+inherits: ../default.yaml
+
+experiment:
+  name: full_10_command_private_template
+  description: "Template for local or institutional training with user-supplied private EEG data."
+
+data:
+  input_path: "USER_SUPPLIED_PRIVATE_RAW_DATA_PATH"
+  label_mode: filename
+  privacy_notice: "Do not commit private EEG recordings, derived raw arrays, notebooks with outputs, or trained model binaries to the public repository."
+  intended_use: "Local or institutional training only, subject to consent, provenance, licence, and governance review."
+
+outputs:
+  report_path: reports/private_training_report.local.json
+  save_model: false
+
+model:
+  type: logistic_regression
+  test_size: 0.2

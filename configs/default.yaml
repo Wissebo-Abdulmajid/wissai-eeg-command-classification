@@ -1,0 +1,27 @@
+data:
+  expected_columns:
+    - Timestamp
+    - TP9
+    - AF7
+    - AF8
+    - TP10
+  eeg_channels:
+    - TP9
+    - AF7
+    - AF8
+    - TP10
+  sampling_rate_hz: null
+  sampling_assumption: "Unknown in the public sample; Timestamp is treated as an ordered sample index unless a project config supplies a rate."
+  label_mode: filename
+
+preprocessing:
+  window_size: 40
+  step_size: 20
+
+outputs:
+  reports_dir: reports
+  report_path: reports/baseline_report.json
+  model_registry_path: Models
+  save_model: false
+
+random_seed: 42

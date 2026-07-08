@@ -1,0 +1,17 @@
+inherits: ../default.yaml
+
+experiment:
+  name: baseline_synthetic_public
+  description: "Public-safe baseline pipeline using only synthetic sample CSV files."
+
+data:
+  input_path: Data/sample
+  label_mode: filename
+
+outputs:
+  report_path: reports/baseline_synthetic_report.json
+  save_model: false
+
+model:
+  type: logistic_regression
+  test_size: 0.3

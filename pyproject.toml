@@ -19,6 +19,7 @@ dependencies = [
   "scikit-learn>=1.6,<2",
   "matplotlib>=3.10,<4",
   "seaborn>=0.13,<0.14",
+  "PyYAML>=6.0,<7",
 ]
 
 [project.optional-dependencies]

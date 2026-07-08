@@ -1,7 +1,7 @@
 # WissAI: EEG Command Classification Demo
 
-Research prototype for EEG-based command classification with a productionised Streamlit
-inference dashboard.
+Research prototype for EEG-based command classification with a productionised Streamlit inference
+dashboard and an emerging ML/BCI platform foundation.
 
 WissAI explores classification of mental/imagined command patterns from EEG-style CSV data
 containing channels such as `TP9`, `AF7`, `AF8`, and `TP10`. The current productionised scope is
@@ -19,6 +19,9 @@ streaming. Real-time Muse-style integration is future work.
 Implemented scope:
 
 - offline EEG CSV/sample inference;
+- teaching-mode walkthrough for public synthetic data;
+- config-driven dataset inventory and baseline training scaffolding;
+- replay/simulation runtime scaffolding for CSV streams;
 - research/evaluation dashboard in Streamlit;
 - model and label artefact discovery from local folders;
 - schema validation for EEG CSV uploads;
@@ -28,17 +31,21 @@ Implemented scope:
 
 Future scope:
 
-- reproducible model-training pipeline;
+- full reproducible model-training pipeline on approved data;
 - documented 10-command model alignment;
 - hosted demo with documented artefact download/checksum process;
-- optional real-time EEG stream ingestion after the offline workflow is stable.
+- optional real hardware EEG stream ingestion after offline and replay workflows are stable.
 
 ## Key Features
 
 - Polished Streamlit dashboard with Overview, Try the Demo, Upload CSV, Evaluation, Methodology,
-  and Limitations sections: [app/streamlit_app.py](app/streamlit_app.py)
+  Teaching Mode, and Limitations sections: [app/streamlit_app.py](app/streamlit_app.py)
+- Config-driven ML pipeline foundation: [configs](configs)
+- Dataset inventory CLI: [scripts/inventory_data.py](scripts/inventory_data.py)
+- Baseline training CLI: [scripts/train_baseline.py](scripts/train_baseline.py)
 - EEG CSV schema validation: [src/wissai/data_schema.py](src/wissai/data_schema.py)
 - Sliding-window preprocessing: [src/wissai/preprocessing.py](src/wissai/preprocessing.py)
+- Replay/simulation runtime scaffold: [src/wissai/realtime](src/wissai/realtime)
 - Model artefact discovery/loading: [src/wissai/model_loader.py](src/wissai/model_loader.py)
 - Structured inference output: [src/wissai/inference.py](src/wissai/inference.py)
 - Evaluation helpers: [src/wissai/evaluation.py](src/wissai/evaluation.py)
@@ -52,11 +59,18 @@ app/
   streamlit_app.py          # Preferred Streamlit demo entrypoint
 src/wissai/
   config.py                 # Paths, labels, EEG columns, window defaults
+  config_loader.py          # YAML config loading and validation
+  data_inventory.py         # CSV inventory/reporting helpers
   data_schema.py            # User-facing CSV validation
   preprocessing.py          # Minimal inference-time windowing
+  training.py               # Lightweight baseline training foundation
+  reporting.py              # Metrics/report JSON helpers
+  realtime/                 # CSV replay/simulation runtime scaffold
   model_loader.py           # Local artefact discovery/loading
   inference.py              # Model prediction wrapper
   evaluation.py             # Confusion matrix/report helpers
+configs/                    # Public and private-template pipeline configs
+scripts/                    # CLI entrypoints for inventory and baseline training
 tests/                      # Pytest suite using deterministic fixtures
 Data/sample/                # Synthetic public sample CSV for validation/windowing
 docs/                       # Methodology, limitations, governance, deployment notes
@@ -102,6 +116,15 @@ sample even when local model binaries are absent.
 python -m compileall src app tests
 python -m ruff check src app tests
 python -m ruff format --check src app tests
+python -m pytest -q
+```
+
+For parity with CI after the platform scaffold, include scripts:
+
+```bash
+python -m compileall src app tests scripts
+python -m ruff check src app tests scripts
+python -m ruff format --check src app tests scripts
 python -m pytest -q
 ```
 
@@ -163,6 +186,27 @@ Current productionised workflow:
 Historical notebooks contain broader experimentation, but that training workflow has not yet been
 converted into a reproducible production pipeline. See [docs/methodology.md](docs/methodology.md).
 
+## ML Pipeline And Replay Runtime
+
+The repository now includes first vertical slices for the long-term platform:
+
+- Educational platform: Streamlit Teaching Mode explains schema validation, windowing, synthetic
+  sample data, and responsible data boundaries.
+- Reproducible ML pipeline: YAML configs, dataset inventory, baseline training, and JSON reporting
+  provide a testable foundation.
+- Replay-mode BCI runtime: CSV rows can be replayed through a stream and window buffer with an
+  optional inference callback.
+- Production pathway: generated reports are kept out of git, model binaries are not saved by
+  default, and private-data hooks are documented as local/institutional only.
+
+See [docs/ml_pipeline.md](docs/ml_pipeline.md),
+[docs/realtime_replay.md](docs/realtime_replay.md), and
+[docs/teaching_mode.md](docs/teaching_mode.md).
+
+Real hardware streaming is not implemented yet. Replay mode is the engineering bridge for testing
+runtime interfaces before any device-specific integration. Raw EEG data remains private unless a
+future release is explicitly approved.
+
 ## Results
 
 The Streamlit dashboard can compute an evaluation view when saved local arrays such as
@@ -188,12 +232,14 @@ Important limitations are documented in [docs/limitations.md](docs/limitations.m
 ## Roadmap
 
 - Align model artefacts with the full 10-command dataset where supported.
-- Convert notebook experiments into a reproducible training pipeline.
+- Expand the reproducible training pipeline with approved datasets, documented preprocessing
+  parity, calibration checks, and experiment tracking.
 - Add model registry metadata, checksums, and promotion criteria.
 - Produce a formal evaluation report.
 - Add public demo deployment instructions and artefact hosting.
 - Add deployment hardening, monitoring, and operational runbooks.
-- Explore future real-time Muse/EEG streaming only after offline reliability is established.
+- Extend replay-mode runtime toward real hardware ingestion only after offline and simulation
+  workflows are validated.
 
 ## Author
 

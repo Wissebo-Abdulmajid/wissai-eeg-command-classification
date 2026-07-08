@@ -21,6 +21,7 @@ if str(SRC_ROOT) not in sys.path:
 from wissai.config import (  # noqa: E402
     DEFAULT_STEP,
     DEFAULT_WINDOW_SIZE,
+    EEG_CHANNELS,
     EXPECTED_EEG_COLUMNS,
     KNOWN_DATASET_LABELS,
 )
@@ -681,6 +682,113 @@ def _render_methodology() -> None:
     )
 
 
+def _render_teaching_mode() -> None:
+    st.subheader("Teaching Mode")
+    st.markdown(
+        """
+        <p class="section-note">
+        This section turns the public synthetic CSV into a compact walkthrough of the platform
+        foundation: schema validation, fixed-size windows, training readiness, and replay-mode
+        runtime concepts. It does not use private EEG recordings or bundled model binaries.
+        </p>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown("**Pipeline view**")
+    st.code(
+        "CSV rows -> schema validation -> channel selection -> 40x4 windows -> "
+        "offline inference, baseline training, or replay-mode simulation",
+        language="text",
+    )
+
+    concept_cols = st.columns(4)
+    concepts = [
+        (
+            "EEG columns",
+            "Timestamp orders samples; TP9, AF7, AF8, and TP10 are the required channel values.",
+        ),
+        (
+            "Validation",
+            "The validator checks required columns, empty files, numeric channels, "
+            "and missing data.",
+        ),
+        (
+            "Windowing",
+            f"Rows are sliced into {DEFAULT_WINDOW_SIZE}x{len(EEG_CHANNELS)} windows with "
+            f"a default step of {DEFAULT_STEP}.",
+        ),
+        (
+            "Public data",
+            "The shipped CSV is synthetic and supports education, tests, and UI checks only.",
+        ),
+    ]
+    for column, (title, body) in zip(concept_cols, concepts, strict=True):
+        with column:
+            _card(title, body, "Teaching", "info")
+
+    st.divider()
+    st.markdown("**Workflow differences**")
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "workflow": "Offline inference",
+                    "purpose": "Validate/upload CSV files and predict with approved "
+                    "local artefacts.",
+                    "implemented": "Yes, when local model artefacts exist",
+                },
+                {
+                    "workflow": "Training pipeline",
+                    "purpose": "Build reproducible datasets, windows, splits, metrics, "
+                    "and reports.",
+                    "implemented": "Foundation added for synthetic/local CSVs",
+                },
+                {
+                    "workflow": "Replay-mode runtime",
+                    "purpose": "Exercise stream and buffer logic by replaying CSV rows in order.",
+                    "implemented": "Simulation scaffold, no hardware dependency",
+                },
+                {
+                    "workflow": "Real hardware streaming",
+                    "purpose": "Read from an EEG device with latency and connection handling.",
+                    "implemented": "No",
+                },
+            ]
+        ),
+        hide_index=True,
+        use_container_width=True,
+    )
+
+    st.info(
+        "Private/raw EEG is not shipped because physiological recordings can carry consent, "
+        "provenance, licensing, and privacy obligations. Full training requires approved data, "
+        "documented splits, preprocessing parity, calibration checks, and governed artefact "
+        "release."
+    )
+
+    st.divider()
+    st.markdown("**Synthetic sample walkthrough**")
+    sample_df = _load_sample_dataframe()
+    is_valid, errors = validate_eeg_dataframe(sample_df)
+    st.dataframe(sample_df.head(8), use_container_width=True)
+
+    metrics = st.columns(4)
+    metrics[0].metric("Rows", len(sample_df))
+    metrics[1].metric("Columns", len(sample_df.columns))
+    metrics[2].metric("Schema", "Valid" if is_valid else "Invalid")
+    windows = create_windows(sample_df, window_size=DEFAULT_WINDOW_SIZE, step=DEFAULT_STEP)
+    metrics[3].metric("Windows", len(windows))
+
+    if errors:
+        for error in errors:
+            st.error(error)
+    else:
+        st.success("The synthetic sample matches the expected public schema.")
+
+    st.line_chart(sample_df.loc[:, EEG_CHANNELS])
+
+
 def _render_limitations_and_roadmap() -> None:
     st.subheader("Limitations")
     left, right = st.columns(2)
@@ -757,6 +865,7 @@ def main() -> None:
             "Upload CSV",
             "Evaluation",
             "Methodology",
+            "Teaching Mode",
             "Limitations",
         ]
     )
@@ -774,6 +883,8 @@ def main() -> None:
     with tabs[4]:
         _render_methodology()
     with tabs[5]:
+        _render_teaching_mode()
+    with tabs[6]:
         _render_limitations_and_roadmap()
 
     _render_footer()

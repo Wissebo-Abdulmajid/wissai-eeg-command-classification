@@ -40,6 +40,7 @@ logs/
 # Generated research/evaluation outputs
 Outputs/
 outputs/
+reports/
 3.png
 
 # Large/generated model and array artefacts.
