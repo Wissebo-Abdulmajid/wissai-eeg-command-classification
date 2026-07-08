@@ -1,9 +1,11 @@
-"""Streamlit app for the productionised WissAI inference demo."""
+"""Streamlit dashboard for the public WissAI inference demo."""
 
 from __future__ import annotations
 
 import sys
+from html import escape
 from pathlib import Path
+from typing import Any
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -16,7 +18,12 @@ SRC_ROOT = PROJECT_ROOT / "src"
 if str(SRC_ROOT) not in sys.path:
     sys.path.insert(0, str(SRC_ROOT))
 
-from wissai.config import DEFAULT_STEP, DEFAULT_WINDOW_SIZE, KNOWN_DATASET_LABELS  # noqa: E402
+from wissai.config import (  # noqa: E402
+    DEFAULT_STEP,
+    DEFAULT_WINDOW_SIZE,
+    EXPECTED_EEG_COLUMNS,
+    KNOWN_DATASET_LABELS,
+)
 from wissai.data_schema import validate_eeg_dataframe  # noqa: E402
 from wissai.evaluation import (  # noqa: E402
     classification_report_dataframe,
@@ -33,6 +40,8 @@ from wissai.model_loader import (  # noqa: E402
 )
 from wissai.preprocessing import create_windows  # noqa: E402
 
+SAMPLE_CSV_PATH = PROJECT_ROOT / "Data" / "sample" / "sample_eeg.csv"
+
 
 def _relative(path: Path | None) -> str:
     if path is None:
@@ -43,13 +52,150 @@ def _relative(path: Path | None) -> str:
         return str(path)
 
 
+def _chip(label: str, tone: str = "neutral") -> str:
+    tones = {
+        "neutral": ("#334155", "#f8fafc", "#cbd5e1"),
+        "success": ("#166534", "#f0fdf4", "#bbf7d0"),
+        "warning": ("#92400e", "#fffbeb", "#fde68a"),
+        "info": ("#075985", "#f0f9ff", "#bae6fd"),
+    }
+    colour, background, border = tones.get(tone, tones["neutral"])
+    return (
+        f'<span class="status-chip" style="color:{colour};background:{background};'
+        f'border-color:{border};">{escape(label)}</span>'
+    )
+
+
+def _card(title: str, body: str, chip: str | None = None, tone: str = "neutral") -> None:
+    chip_markup = _chip(chip, tone) if chip else ""
+    st.markdown(
+        f"""
+        <div class="surface-card">
+            <div class="card-kicker">{chip_markup}</div>
+            <h3>{escape(title)}</h3>
+            <p>{escape(body)}</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def _metric_card(title: str, value: str, detail: str) -> None:
+    st.markdown(
+        f"""
+        <div class="metric-card">
+            <div class="metric-title">{escape(title)}</div>
+            <div class="metric-value">{escape(value)}</div>
+            <div class="metric-detail">{escape(detail)}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def _apply_page_styles() -> None:
+    st.markdown(
+        """
+        <style>
+        .block-container {
+            padding-top: 2rem;
+            padding-bottom: 3rem;
+            max-width: 1180px;
+        }
+        .hero {
+            border: 1px solid #dbe4ef;
+            border-radius: 8px;
+            padding: 28px 30px;
+            background:
+                linear-gradient(135deg, rgba(248,250,252,0.98), rgba(236,253,245,0.86));
+            margin-bottom: 18px;
+        }
+        .hero h1 {
+            margin: 0 0 8px 0;
+            font-size: 2.35rem;
+            letter-spacing: 0;
+            color: #0f172a;
+        }
+        .hero p {
+            margin: 0 0 16px 0;
+            color: #475569;
+            font-size: 1.04rem;
+            line-height: 1.58;
+            max-width: 820px;
+        }
+        .status-chip {
+            display: inline-block;
+            border: 1px solid;
+            border-radius: 999px;
+            padding: 4px 10px;
+            margin: 0 6px 6px 0;
+            font-size: 0.78rem;
+            font-weight: 650;
+            white-space: nowrap;
+        }
+        .surface-card,
+        .metric-card {
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            background: #ffffff;
+            padding: 18px 18px 16px;
+            min-height: 132px;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        }
+        .surface-card h3 {
+            margin: 7px 0 8px 0;
+            font-size: 1.02rem;
+            color: #0f172a;
+        }
+        .surface-card p,
+        .metric-detail {
+            margin: 0;
+            color: #64748b;
+            line-height: 1.48;
+            font-size: 0.94rem;
+        }
+        .card-kicker {
+            min-height: 28px;
+        }
+        .metric-title {
+            color: #64748b;
+            font-size: 0.82rem;
+            font-weight: 650;
+            text-transform: uppercase;
+            letter-spacing: 0.02em;
+        }
+        .metric-value {
+            color: #0f172a;
+            font-size: 1.85rem;
+            font-weight: 760;
+            margin: 6px 0 4px;
+            letter-spacing: 0;
+        }
+        .section-note {
+            color: #64748b;
+            font-size: 0.98rem;
+            line-height: 1.55;
+        }
+        .footer {
+            color: #64748b;
+            border-top: 1px solid #e2e8f0;
+            padding-top: 18px;
+            margin-top: 24px;
+            font-size: 0.9rem;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
 @st.cache_data(show_spinner=False)
 def _discover_artifacts() -> ArtifactBundle:
     return find_default_artifacts()
 
 
-@st.cache_resource(show_spinner="Loading Keras model...")
-def _load_model(model_path: str):
+@st.cache_resource(show_spinner="Loading local Keras artefact...")
+def _load_model(model_path: str) -> Any:
     return load_keras_model(Path(model_path))
 
 
@@ -63,7 +209,12 @@ def _load_array(path: str | None) -> np.ndarray | None:
     return load_optional_array(Path(path)) if path else None
 
 
-def _model_expected_window_shape(model) -> tuple[int, int] | None:
+@st.cache_data(show_spinner=False)
+def _load_sample_dataframe() -> pd.DataFrame:
+    return pd.read_csv(SAMPLE_CSV_PATH)
+
+
+def _model_expected_window_shape(model: Any) -> tuple[int, int] | None:
     input_shape = getattr(model, "input_shape", None)
     if isinstance(input_shape, list):
         input_shape = input_shape[0]
@@ -76,106 +227,233 @@ def _model_expected_window_shape(model) -> tuple[int, int] | None:
 
 
 def _prediction_table(predictions: list[dict[str, object]]) -> pd.DataFrame:
-    rows = []
-    for index, prediction in enumerate(predictions):
-        rows.append(
+    return pd.DataFrame(
+        [
             {
                 "window": index,
                 "predicted_label": prediction["predicted_label"],
                 "confidence": prediction["confidence"],
             }
-        )
-    return pd.DataFrame(rows)
+            for index, prediction in enumerate(predictions)
+        ]
+    )
 
 
 def _probability_dataframe(prediction: dict[str, object]) -> pd.DataFrame:
     probabilities = prediction["probabilities"]
     if not isinstance(probabilities, dict):
         return pd.DataFrame()
-    rows = [
-        {"label": label, "probability": probability} for label, probability in probabilities.items()
-    ]
-    return pd.DataFrame(rows).sort_values("probability", ascending=False).reset_index(drop=True)
-
-
-def _render_header() -> None:
-    st.title("WissAI: EEG Command Classification Demo")
-    st.caption("Research prototype with productionised inference workflow")
-    st.info(
-        "This is not a medical device and does not currently perform real-time EEG streaming. "
-        "The current app works with saved demo artefacts and uploaded EEG CSV files."
-    )
-
-
-def _render_overview() -> None:
-    st.header("Project Overview")
-    st.write(
-        "WissAI explores classification of EEG command patterns captured from channels such as "
-        "TP9, AF7, AF8, and TP10. The project includes research notebooks, a local historical "
-        "10-command CSV dataset where release-approved, and a saved four-class inference artefact "
-        "for `go`, `no`, `stop`, and `yes`."
-    )
-    st.write(
-        "The production target for this portfolio version is an honest offline "
-        "CSV/sample inference workflow plus a research evaluation dashboard. "
-        "Real-time Muse-style streaming is future work."
-    )
-
-
-def _render_artifact_error(error: ArtifactError) -> None:
-    st.header("Model Artefact Status")
-    st.error(str(error))
-    st.warning(
-        "Model artefacts are intentionally ignored by Git unless explicitly promoted. "
-        "Add documented artefacts or an external download step before expecting "
-        "a fresh clone to run."
+    return (
+        pd.DataFrame(
+            [
+                {"label": label, "probability": probability}
+                for label, probability in probabilities.items()
+            ]
+        )
+        .sort_values("probability", ascending=False)
+        .reset_index(drop=True)
     )
 
 
 def _load_runtime_artifacts():
-    artifacts = _discover_artifacts()
-    labels = _load_labels(str(artifacts.labels_path))
-    model = _load_model(str(artifacts.model_path))
-    x_test = _load_array(str(artifacts.x_test_path) if artifacts.x_test_path else None)
-    y_test = _load_array(str(artifacts.y_test_path) if artifacts.y_test_path else None)
-    expected_shape = _model_expected_window_shape(model)
-    return artifacts, labels, model, x_test, y_test, expected_shape
+    try:
+        artifacts = _discover_artifacts()
+        labels = _load_labels(str(artifacts.labels_path))
+        model = _load_model(str(artifacts.model_path))
+        x_test = _load_array(str(artifacts.x_test_path) if artifacts.x_test_path else None)
+        y_test = _load_array(str(artifacts.y_test_path) if artifacts.y_test_path else None)
+        expected_shape = _model_expected_window_shape(model)
+    except ArtifactError as exc:
+        return None, [], None, None, None, None, exc
+
+    return artifacts, labels, model, x_test, y_test, expected_shape, None
 
 
-def _render_artifact_status(
-    artifacts: ArtifactBundle,
-    labels: list[str],
-    expected_shape: tuple[int, int] | None,
-) -> None:
-    st.header("Model Artefact Status")
-    artefact_rows = [
-        {"artefact": "model", "path": _relative(artifacts.model_path)},
-        {"artefact": "labels", "path": _relative(artifacts.labels_path)},
-        {"artefact": "saved X test", "path": _relative(artifacts.x_test_path)},
-        {"artefact": "saved y test", "path": _relative(artifacts.y_test_path)},
-    ]
-    st.dataframe(pd.DataFrame(artefact_rows), hide_index=True, use_container_width=True)
+def _render_sidebar(labels: list[str], artifact_error: ArtifactError | None) -> None:
+    st.sidebar.title("WissAI")
+    st.sidebar.caption("Offline EEG command-classification demo")
+    st.sidebar.markdown("---")
+    st.sidebar.markdown("**Release posture**")
+    st.sidebar.markdown(_chip("Synthetic public sample", "success"), unsafe_allow_html=True)
+    st.sidebar.markdown(_chip("Raw EEG kept private", "warning"), unsafe_allow_html=True)
+    st.sidebar.markdown(_chip("No live streaming", "info"), unsafe_allow_html=True)
 
-    for warning in artifacts.warnings:
-        st.warning(warning)
+    st.sidebar.markdown("**Local artefacts**")
+    if artifact_error is None:
+        st.sidebar.success(f"Model available: {len(labels)} labels")
+    else:
+        st.sidebar.info("Model binaries are not bundled in the public repo.")
 
-    cols = st.columns(3)
-    cols[0].metric("Model labels", len(labels))
-    cols[1].metric("Known dataset labels", len(KNOWN_DATASET_LABELS))
-    cols[2].metric(
-        "Expected window shape",
-        "Unknown" if expected_shape is None else f"{expected_shape[0]} x {expected_shape[1]}",
+    st.sidebar.markdown("---")
+    st.sidebar.caption(
+        "This dashboard is a portfolio demo, not a medical or assistive communication product."
     )
 
-    if set(labels) != set(KNOWN_DATASET_LABELS):
-        st.warning(
-            "The loaded model labels do not cover the full 10-command dataset. "
-            f"Loaded labels: {', '.join(labels)}."
+
+def _render_header(artifact_error: ArtifactError | None) -> None:
+    model_chip = (
+        _chip("Local model available", "success")
+        if artifact_error is None
+        else _chip("Public checkout: no model binaries", "warning")
+    )
+    st.markdown(
+        f"""
+        <section class="hero">
+            <h1>WissAI: EEG Command Classification Demo</h1>
+            <p>
+                A research prototype for classifying command-like EEG patterns from structured CSV
+                recordings. The public release demonstrates schema validation, deterministic
+                windowing, optional local model inference, and transparent limitations.
+            </p>
+            {_chip("Offline CSV workflow", "info")}
+            {_chip("Synthetic sample data", "success")}
+            {_chip("Not real-time", "warning")}
+            {_chip("Not medical", "warning")}
+            {model_chip}
+        </section>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def _render_overview(labels: list[str], artifact_error: ArtifactError | None) -> None:
+    st.subheader("Project Snapshot")
+    st.markdown(
+        """
+        <p class="section-note">
+        WissAI keeps the public release deliberately narrow: a clean Streamlit dashboard, reusable
+        Python modules, tests, CI, governance docs, and a synthetic CSV sample. Raw EEG recordings
+        and model binaries are private or local unless explicitly approved for release.
+        </p>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    sample_rows = "Unavailable"
+    if SAMPLE_CSV_PATH.exists():
+        sample_rows = str(len(_load_sample_dataframe()))
+
+    metrics = st.columns(4)
+    with metrics[0]:
+        _metric_card("Required channels", "4", "TP9, AF7, AF8, TP10")
+    with metrics[1]:
+        _metric_card("Window shape", f"{DEFAULT_WINDOW_SIZE} x 4", f"Step size {DEFAULT_STEP}")
+    with metrics[2]:
+        _metric_card("Public sample", sample_rows, "Synthetic rows")
+    with metrics[3]:
+        value = str(len(labels)) if artifact_error is None else "Optional"
+        detail = "Loaded locally" if artifact_error is None else "Not bundled"
+        _metric_card("Model labels", value, detail)
+
+    st.divider()
+    left, middle, right = st.columns(3)
+    with left:
+        _card(
+            "What it does",
+            "Validates EEG-style CSV files, creates fixed-size windows, and runs inference when "
+            "compatible local artefacts are available.",
+            "Implemented",
+            "success",
+        )
+    with middle:
+        _card(
+            "What ships publicly",
+            "Code, tests, CI, governance docs, and a synthetic sample CSV. Raw EEG and model "
+            "binaries stay out of the public repository.",
+            "Public-safe",
+            "info",
+        )
+    with right:
+        _card(
+            "What is future work",
+            "A reproducible training pipeline, approved artefact hosting, full 10-command model "
+            "alignment, and live EEG streaming.",
+            "Roadmap",
+            "warning",
         )
 
 
-def _render_demo_inference(model, x_test: np.ndarray | None, labels: list[str]) -> None:
-    st.header("Demo Inference")
+def _render_artifact_panel(
+    artifacts: ArtifactBundle | None,
+    labels: list[str],
+    expected_shape: tuple[int, int] | None,
+    artifact_error: ArtifactError | None,
+) -> None:
+    if artifact_error is not None:
+        with st.container(border=True):
+            st.subheader("Local Model Artefacts")
+            st.info(
+                "The public repository intentionally ships without private model binaries or NumPy "
+                "evaluation arrays. That keeps the release lightweight and avoids publishing "
+                "artefacts without provenance."
+            )
+            st.caption(f"Loader message: {artifact_error}")
+
+            left, right = st.columns(2)
+            with left:
+                st.markdown("**Available in this checkout**")
+                st.markdown(
+                    "- CSV schema validation\n"
+                    "- Synthetic sample upload flow\n"
+                    "- Window creation\n"
+                    "- Tests and CI\n"
+                    "- Methodology and governance docs"
+                )
+            with right:
+                st.markdown("**Requires approved local artefacts**")
+                st.markdown(
+                    "- Saved-sample prediction\n"
+                    "- CSV inference predictions\n"
+                    "- Confusion matrix\n"
+                    "- Classification report"
+                )
+        return
+
+    if artifacts is None:
+        return
+
+    with st.container(border=True):
+        st.subheader("Model Artefact Status")
+        artefact_rows = [
+            {"artefact": "model", "path": _relative(artifacts.model_path)},
+            {"artefact": "labels", "path": _relative(artifacts.labels_path)},
+            {"artefact": "saved X test", "path": _relative(artifacts.x_test_path)},
+            {"artefact": "saved y test", "path": _relative(artifacts.y_test_path)},
+        ]
+        st.dataframe(pd.DataFrame(artefact_rows), hide_index=True, use_container_width=True)
+
+        for warning in artifacts.warnings:
+            st.warning(warning)
+
+        cols = st.columns(3)
+        cols[0].metric("Model labels", len(labels))
+        cols[1].metric("Known research labels", len(KNOWN_DATASET_LABELS))
+        cols[2].metric(
+            "Expected window shape",
+            "Unknown" if expected_shape is None else f"{expected_shape[0]} x {expected_shape[1]}",
+        )
+
+        if set(labels) != set(KNOWN_DATASET_LABELS):
+            st.warning(
+                "The loaded model labels do not cover the full historical 10-command dataset. "
+                f"Loaded labels: {', '.join(labels)}."
+            )
+
+
+def _render_demo_inference(
+    model: Any | None,
+    x_test: np.ndarray | None,
+    labels: list[str],
+) -> None:
+    st.subheader("Saved Sample Inference")
+    if model is None:
+        st.info(
+            "Saved-sample prediction is disabled because the public checkout has no model "
+            "binaries. "
+            "Use the Upload CSV tab to validate the synthetic sample and inspect windowing."
+        )
+        return
+
     if x_test is None:
         st.warning("Saved demo input array was not found, so sample inference is unavailable.")
         return
@@ -183,51 +461,115 @@ def _render_demo_inference(model, x_test: np.ndarray | None, labels: list[str]) 
     sample_index = st.slider("Saved demo sample", 0, int(len(x_test) - 1), 0)
     predictions = predict_windows(model, x_test[[sample_index]], labels)
     if not predictions:
+        st.warning("No prediction was returned for the selected saved sample.")
         return
 
     prediction = predictions[0]
     left, right = st.columns([1, 2])
     left.metric("Predicted command", str(prediction["predicted_label"]))
     left.metric("Confidence", f"{float(prediction['confidence']):.2%}")
-    right.dataframe(_probability_dataframe(prediction), hide_index=True, use_container_width=True)
+
+    probability_df = _probability_dataframe(prediction)
+    right.dataframe(probability_df, hide_index=True, use_container_width=True)
+    right.bar_chart(probability_df.set_index("label"))
+
+
+def _get_upload_dataframe(source: str) -> pd.DataFrame | None:
+    if source == "Synthetic sample":
+        if not SAMPLE_CSV_PATH.exists():
+            st.error("Synthetic sample CSV is missing from Data/sample/sample_eeg.csv.")
+            return None
+        st.caption(f"Loaded public sample: {_relative(SAMPLE_CSV_PATH)}")
+        return _load_sample_dataframe()
+
+    uploaded_file = st.file_uploader("Upload EEG CSV", type=["csv"])
+    if uploaded_file is None:
+        st.info("Upload a CSV or switch to the synthetic sample to test validation immediately.")
+        return None
+
+    try:
+        return pd.read_csv(uploaded_file)
+    except Exception as exc:  # noqa: BLE001
+        st.error(f"Could not read CSV: {exc}")
+        return None
 
 
 def _render_csv_upload(
-    model,
+    model: Any | None,
     labels: list[str],
     expected_shape: tuple[int, int] | None,
 ) -> None:
-    st.header("CSV Upload Inference")
-    st.write(
-        "Upload a CSV with columns `Timestamp`, `TP9`, `AF7`, `AF8`, and `TP10`. "
-        "The current CSV path uses minimal inference-time windowing only; "
-        "it may not fully reproduce "
-        "the original notebook training preprocessing until the methodology is formalised."
+    st.subheader("CSV Validation And Windowing")
+    st.markdown(
+        """
+        <p class="section-note">
+        Use the bundled synthetic sample or upload a CSV with the required EEG columns. Validation
+        and windowing are available without model artefacts; predictions require an approved local
+        model.
+        </p>
+        """,
+        unsafe_allow_html=True,
     )
-    uploaded_file = st.file_uploader("Upload EEG CSV", type=["csv"])
 
-    if uploaded_file is None:
-        return
+    with st.expander("Required schema", expanded=False):
+        st.dataframe(
+            pd.DataFrame(
+                {
+                    "column": EXPECTED_EEG_COLUMNS,
+                    "required": [True] * len(EXPECTED_EEG_COLUMNS),
+                    "notes": [
+                        "numeric or ordered sample index",
+                        "numeric EEG channel",
+                        "numeric EEG channel",
+                        "numeric EEG channel",
+                        "numeric EEG channel",
+                    ],
+                }
+            ),
+            hide_index=True,
+            use_container_width=True,
+        )
 
-    try:
-        uploaded_df = pd.read_csv(uploaded_file)
-    except Exception as exc:  # noqa: BLE001
-        st.error(f"Could not read CSV: {exc}")
+    source = st.radio(
+        "Input source",
+        ["Synthetic sample", "Upload CSV"],
+        horizontal=True,
+        help="The synthetic sample is public-safe and exists only for validation/windowing checks.",
+    )
+    uploaded_df = _get_upload_dataframe(source)
+    if uploaded_df is None:
         return
 
     is_valid, errors = validate_eeg_dataframe(uploaded_df)
     if not is_valid:
+        st.error("CSV validation failed.")
         for error in errors:
-            st.error(error)
+            st.write(f"- {error}")
         return
+
+    st.success("CSV schema is valid.")
+    columns = st.columns(3)
+    columns[0].metric("Rows", len(uploaded_df))
+    columns[1].metric("Columns", len(uploaded_df.columns))
+    columns[2].metric("Required channels", 4)
+
+    preview = uploaded_df.head(8)
+    st.dataframe(preview, use_container_width=True)
 
     windows = create_windows(uploaded_df, window_size=DEFAULT_WINDOW_SIZE, step=DEFAULT_STEP)
     st.metric("Created windows", len(windows))
 
     if len(windows) == 0:
         st.warning(
-            f"The uploaded CSV has fewer than {DEFAULT_WINDOW_SIZE} usable rows, "
-            "so no inference windows could be created."
+            f"The CSV has fewer than {DEFAULT_WINDOW_SIZE} usable rows, so no inference windows "
+            "could be created."
+        )
+        return
+
+    if model is None:
+        st.info(
+            "Windowing succeeded. Predictions are unavailable in the public checkout because model "
+            "binaries are intentionally not bundled."
         )
         return
 
@@ -251,91 +593,190 @@ def _render_csv_upload(
         .rename_axis("predicted_label")
         .reset_index(name="windows")
     )
-    st.subheader("Predicted Command Distribution")
-    st.dataframe(distribution, hide_index=True, use_container_width=True)
-    st.subheader("Confidence Summary")
-    st.dataframe(
-        prediction_df["confidence"].describe().to_frame("confidence"),
-        use_container_width=True,
-    )
-    st.subheader("First Predictions")
+    left, right = st.columns([1, 1])
+    with left:
+        st.markdown("**Predicted command distribution**")
+        st.dataframe(distribution, hide_index=True, use_container_width=True)
+    with right:
+        st.markdown("**Confidence summary**")
+        st.dataframe(
+            prediction_df["confidence"].describe().to_frame("confidence"),
+            use_container_width=True,
+        )
+    st.markdown("**First predictions**")
     st.dataframe(prediction_df.head(10), hide_index=True, use_container_width=True)
 
 
 def _render_evaluation(
-    model,
+    model: Any | None,
     x_test: np.ndarray | None,
     y_test: np.ndarray | None,
     labels: list[str],
 ) -> None:
-    st.header("Evaluation Dashboard")
+    st.subheader("Evaluation Dashboard")
+    if model is None:
+        st.info(
+            "Evaluation is disabled in the public checkout because model and evaluation arrays are "
+            "not bundled. The tests still validate the evaluation helpers with deterministic data."
+        )
+        return
+
     if x_test is None or y_test is None:
         st.warning(
             "Saved evaluation arrays were not found, so the evaluation dashboard is unavailable."
         )
         return
 
-    st.write(
-        "These metrics are computed from saved demo/evaluation arrays bundled with the local "
-        "artefacts. They are not live production benchmarks."
+    st.caption(
+        "These metrics are computed from saved local arrays. They are not a public benchmark until "
+        "the training pipeline, split, and artefact provenance are documented."
     )
     y_pred_probs = np.asarray(model.predict(x_test, verbose=0))
     y_pred = np.argmax(y_pred_probs, axis=1)
     cm_df = confusion_matrix_dataframe(y_test, y_pred, labels)
     report_df = classification_report_dataframe(y_test, y_pred, labels)
 
-    fig, ax = plt.subplots(figsize=(6, 4))
-    sns.heatmap(cm_df, annot=True, fmt="d", cmap="Blues", ax=ax)
-    ax.set_xlabel("Predicted")
-    ax.set_ylabel("Actual")
-    st.pyplot(fig)
-    st.dataframe(report_df.style.format(precision=3), use_container_width=True)
+    left, right = st.columns([1, 1])
+    with left:
+        fig, ax = plt.subplots(figsize=(6, 4))
+        sns.heatmap(cm_df, annot=True, fmt="d", cmap="Blues", ax=ax)
+        ax.set_xlabel("Predicted")
+        ax.set_ylabel("Actual")
+        st.pyplot(fig)
+    with right:
+        st.dataframe(report_df.style.format(precision=3), use_container_width=True)
+
+
+def _render_methodology() -> None:
+    st.subheader("Methodology")
+    st.markdown(
+        """
+        <p class="section-note">
+        The app intentionally separates productionised inference utilities from unfinished research
+        work. Historical notebook experiments remain a source of context, but the public workflow is
+        limited to the parts that are documented and testable.
+        </p>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    cols = st.columns(4)
+    steps = [
+        ("1", "Validate", "Check required columns, numeric channels, empty files, and NaNs."),
+        ("2", "Window", "Select TP9, AF7, AF8, TP10 and create deterministic 40 x 4 windows."),
+        ("3", "Infer", "Run Keras model predictions only when approved local artefacts exist."),
+        ("4", "Evaluate", "Compute confusion matrix/report from saved arrays when available."),
+    ]
+    for col, (number, title, body) in zip(cols, steps, strict=True):
+        with col:
+            _card(title, body, f"Step {number}", "info")
+
+    st.divider()
+    st.markdown("**Current engineering boundary**")
+    st.markdown(
+        "- Public sample data is synthetic.\n"
+        "- Raw EEG recordings are private unless release-approved.\n"
+        "- Real-time streaming is planned future work, not part of this release.\n"
+        "- A reproducible training pipeline remains future work."
+    )
 
 
 def _render_limitations_and_roadmap() -> None:
-    st.header("Limitations")
+    st.subheader("Limitations")
+    left, right = st.columns(2)
+    with left:
+        _card(
+            "Responsible scope",
+            "This is not a medical device, clinical system, emergency tool, or assistive "
+            "communication product.",
+            "Safety",
+            "warning",
+        )
+        _card(
+            "Public data",
+            "The bundled sample is synthetic and is not evidence of real EEG model performance.",
+            "Data",
+            "info",
+        )
+    with right:
+        _card(
+            "Model coverage",
+            "The current local artefact appears four-class: go, no, stop, and yes. Full "
+            "10-command alignment is not evidenced yet.",
+            "Model",
+            "warning",
+        )
+        _card(
+            "Reliability",
+            "EEG signals vary by subject, session, device placement, contact quality, and noise.",
+            "Research",
+            "neutral",
+        )
+
+    st.divider()
+    st.subheader("Roadmap")
     st.markdown(
-        """
-- The current app artefact appears to support four labels only: `go`, `no`, `stop`, and `yes`.
-- The repository data contains 10 command labels, but a validated 10-command model
-  is not yet evidenced.
-- Real-time EEG acquisition and streaming inference are not implemented in this app.
-- EEG signals vary by subject, device placement, session, and noise conditions.
-- CSV upload inference uses minimal windowing and must be aligned with the final training
-  pipeline before reliability claims.
-- This project is not clinical-grade and is not intended for medical or assistive-device use.
-"""
+        "- Formalise a reproducible training pipeline.\n"
+        "- Train and evaluate a documented 10-command model if supported by approved data.\n"
+        "- Add model registry metadata, checksums, and artefact download instructions.\n"
+        "- Package a hosted demo after artefact and privacy policies are finalised.\n"
+        "- Explore optional future Muse-style streaming after the offline workflow is validated."
     )
 
-    st.header("Roadmap")
+
+def _render_footer() -> None:
     st.markdown(
         """
-- Formalise a reproducible training pipeline.
-- Train and evaluate a documented 10-command model if supported by the data.
-- Add model registry metadata, checksums, and a model card.
-- Add tests, linting, CI, and deployment documentation.
-- Package a demo deployment for Streamlit Community Cloud or Hugging Face Spaces.
-- Explore optional future real-time Muse-style streaming after the offline workflow is validated.
-"""
+        <div class="footer">
+        WissAI public release: offline CSV validation, optional local inference, synthetic sample
+        data, and transparent limitations.
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
 
 
 def main() -> None:
-    st.set_page_config(page_title="WissAI EEG Command Classification", layout="wide")
-    _render_header()
-    _render_overview()
+    st.set_page_config(
+        page_title="WissAI EEG Command Classification",
+        page_icon="WA",
+        layout="wide",
+    )
+    _apply_page_styles()
 
-    try:
-        artifacts, labels, model, x_test, y_test, expected_shape = _load_runtime_artifacts()
-    except ArtifactError as exc:
-        _render_artifact_error(exc)
-        st.stop()
+    artifacts, labels, model, x_test, y_test, expected_shape, artifact_error = (
+        _load_runtime_artifacts()
+    )
+    _render_sidebar(labels, artifact_error)
+    _render_header(artifact_error)
 
-    _render_artifact_status(artifacts, labels, expected_shape)
-    _render_demo_inference(model, x_test, labels)
-    _render_csv_upload(model, labels, expected_shape)
-    _render_evaluation(model, x_test, y_test, labels)
-    _render_limitations_and_roadmap()
+    tabs = st.tabs(
+        [
+            "Overview",
+            "Try the Demo",
+            "Upload CSV",
+            "Evaluation",
+            "Methodology",
+            "Limitations",
+        ]
+    )
+
+    with tabs[0]:
+        _render_overview(labels, artifact_error)
+        _render_artifact_panel(artifacts, labels, expected_shape, artifact_error)
+    with tabs[1]:
+        _render_artifact_panel(artifacts, labels, expected_shape, artifact_error)
+        _render_demo_inference(model, x_test, labels)
+    with tabs[2]:
+        _render_csv_upload(model, labels, expected_shape)
+    with tabs[3]:
+        _render_evaluation(model, x_test, y_test, labels)
+    with tabs[4]:
+        _render_methodology()
+    with tabs[5]:
+        _render_limitations_and_roadmap()
+
+    _render_footer()
 
 
 if __name__ == "__main__":

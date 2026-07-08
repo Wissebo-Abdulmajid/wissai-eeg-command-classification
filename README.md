@@ -35,7 +35,8 @@ Future scope:
 
 ## Key Features
 
-- Streamlit dashboard: [app/streamlit_app.py](app/streamlit_app.py)
+- Polished Streamlit dashboard with Overview, Try the Demo, Upload CSV, Evaluation, Methodology,
+  and Limitations sections: [app/streamlit_app.py](app/streamlit_app.py)
 - EEG CSV schema validation: [src/wissai/data_schema.py](src/wissai/data_schema.py)
 - Sliding-window preprocessing: [src/wissai/preprocessing.py](src/wissai/preprocessing.py)
 - Model artefact discovery/loading: [src/wissai/model_loader.py](src/wissai/model_loader.py)
@@ -91,6 +92,9 @@ python -m streamlit run app/streamlit_app.py
 
 If local model artefacts are missing, the app will show a friendly artefact-status message instead
 of failing with an unexplained traceback.
+
+The public dashboard still supports CSV validation and window creation with the bundled synthetic
+sample even when local model binaries are absent.
 
 ## Run Tests And Checks
 
