@@ -18,6 +18,7 @@ from sklearn.svm import SVC
 from wissai.config_loader import load_config
 from wissai.data_inventory import infer_label_from_filename, scan_eeg_csv_folder
 from wissai.data_schema import validate_eeg_dataframe
+from wissai.features import extract_features_for_windows
 from wissai.preprocessing import create_windows
 from wissai.reporting import build_metrics_report, class_distribution, write_json_report
 from wissai.splitting import (
@@ -191,21 +192,10 @@ def _feature_set(config: dict[str, Any]) -> str:
 
 def _extract_features(windows: np.ndarray, config: dict[str, Any]) -> np.ndarray:
     feature_set = _feature_set(config)
-    if feature_set == "flattened_windows":
-        return windows.reshape((len(windows), -1))
-    if feature_set != "channel_stats_28":
-        raise TrainingDataError(f"Unsupported feature set: {feature_set}")
-
-    stats = [
-        np.mean(windows, axis=1),
-        np.std(windows, axis=1),
-        np.min(windows, axis=1),
-        np.max(windows, axis=1),
-        np.median(windows, axis=1),
-        np.quantile(windows, 0.25, axis=1),
-        np.quantile(windows, 0.75, axis=1),
-    ]
-    return np.concatenate(stats, axis=1).astype(np.float32)
+    try:
+        return extract_features_for_windows(windows, feature_set=feature_set)
+    except ValueError as exc:
+        raise TrainingDataError(str(exc)) from exc
 
 
 def _build_cv_folds(

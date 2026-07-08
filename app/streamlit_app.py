@@ -39,7 +39,9 @@ from wissai.model_loader import (  # noqa: E402
     load_labels,
     load_optional_array,
 )
+from wissai.predictors import DemoPredictor  # noqa: E402
 from wissai.preprocessing import create_windows  # noqa: E402
+from wissai.realtime import ReplaySessionConfig, run_replay_session  # noqa: E402
 
 SAMPLE_CSV_PATH = PROJECT_ROOT / "Data" / "sample" / "sample_eeg.csv"
 IMPROVEMENT_SUMMARY_PATH = (
@@ -241,6 +243,24 @@ def _prediction_table(predictions: list[dict[str, object]]) -> pd.DataFrame:
             for index, prediction in enumerate(predictions)
         ]
     )
+
+
+def _replay_events_dataframe(events: list[Any]) -> pd.DataFrame:
+    rows = []
+    for event in events:
+        rows.append(
+            {
+                "event_type": event.event_type,
+                "window": event.window_index,
+                "timestamp_start": event.timestamp_start,
+                "timestamp_end": event.timestamp_end,
+                "predicted_label": event.predicted_label,
+                "confidence": event.confidence,
+                "accepted": event.accepted,
+                "reason": event.reason,
+            }
+        )
+    return pd.DataFrame(rows)
 
 
 def _probability_dataframe(prediction: dict[str, object]) -> pd.DataFrame:
@@ -632,6 +652,148 @@ def _render_csv_upload(
     st.dataframe(prediction_df.head(10), hide_index=True, use_container_width=True)
 
 
+def _render_replay_session() -> None:
+    st.subheader("Replay Session")
+    st.markdown(
+        """
+        <p class="section-note">
+        Replay mode streams the public synthetic CSV through the same shape of runtime pipeline
+        expected for future device adapters: row stream, window buffer, feature extraction,
+        predictor interface, confidence policy, and session events.
+        </p>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    left, right = st.columns([1, 2])
+    with left:
+        st.markdown("**Input**")
+        st.caption(f"Public sample: {_relative(SAMPLE_CSV_PATH)}")
+        mode = st.radio(
+            "Mode",
+            ["Dry run", "Demo predictor"],
+            horizontal=False,
+            help="Dry run emits windows only. Demo predictor emits simulated predictions.",
+        )
+        feature_set = st.selectbox(
+            "Feature set",
+            ["channel_stats_28", "extended_stats", "flattened_window"],
+            index=0,
+        )
+        window_size = st.number_input(
+            "Window size",
+            min_value=4,
+            max_value=200,
+            value=DEFAULT_WINDOW_SIZE,
+            step=1,
+        )
+        step_size = st.number_input(
+            "Step size",
+            min_value=1,
+            max_value=200,
+            value=DEFAULT_STEP,
+            step=1,
+        )
+        confidence_threshold = st.slider(
+            "Confidence threshold",
+            min_value=0.0,
+            max_value=1.0,
+            value=0.5,
+            step=0.05,
+        )
+        max_windows_input = st.number_input(
+            "Max windows",
+            min_value=0,
+            max_value=1000,
+            value=10,
+            step=1,
+            help="Use 0 for no explicit limit.",
+        )
+        run_clicked = st.button("Run replay session", type="primary")
+
+    with right:
+        status_cols = st.columns(3)
+        with status_cols[0]:
+            _metric_card("Runtime source", "CSV", "Replay stream, not hardware")
+        with status_cols[1]:
+            _metric_card("Predictor path", "Interface", "Demo or future approved model")
+        with status_cols[2]:
+            _metric_card("Raw EEG", "Private", "Session logs omit raw rows")
+
+        st.info(
+            "Local artefact model loading is not implemented in this replay tab yet. Private "
+            "models can be integrated later through the predictor interface after provenance, "
+            "feature parity, and release boundaries are documented."
+        )
+
+        if not run_clicked:
+            st.caption("Configure the replay session and run it to inspect events.")
+            return
+
+        predictor = DemoPredictor() if mode == "Demo predictor" else None
+        config = ReplaySessionConfig(
+            window_size=int(window_size),
+            step_size=int(step_size),
+            feature_set=feature_set,
+            confidence_threshold=float(confidence_threshold),
+            max_windows=(None if int(max_windows_input) == 0 else int(max_windows_input)),
+            dry_run=(mode == "Dry run"),
+            predictor_name="DemoPredictor" if mode == "Demo predictor" else "none",
+        )
+
+        try:
+            summary, events = run_replay_session(
+                SAMPLE_CSV_PATH,
+                predictor=predictor,
+                config=config,
+            )
+        except ValueError as exc:
+            st.error(str(exc))
+            return
+
+        if mode == "Demo predictor":
+            st.warning("Demo predictor only; not a trained EEG model.")
+
+        metric_cols = st.columns(5)
+        metric_cols[0].metric("Windows", summary.total_windows)
+        metric_cols[1].metric("Predictions", summary.total_predictions)
+        metric_cols[2].metric("Accepted", summary.accepted_predictions)
+        metric_cols[3].metric("Rejected", summary.rejected_predictions)
+        metric_cols[4].metric("Accepted rate", f"{summary.accepted_rate:.0%}")
+
+        confidence_text = (
+            "N/A" if summary.mean_confidence is None else f"{summary.mean_confidence:.2%}"
+        )
+        st.metric("Mean confidence", confidence_text)
+
+        chart_left, chart_right = st.columns(2)
+        with chart_left:
+            st.markdown("**Label distribution**")
+            if summary.label_counts:
+                st.bar_chart(pd.Series(summary.label_counts, name="windows"))
+            else:
+                st.caption("No predictions in dry-run mode.")
+        with chart_right:
+            st.markdown("**Accepted label distribution**")
+            if summary.accepted_label_counts:
+                st.bar_chart(pd.Series(summary.accepted_label_counts, name="accepted"))
+            else:
+                st.caption("No accepted predictions.")
+
+        st.markdown("**Session events**")
+        st.dataframe(
+            _replay_events_dataframe(events),
+            hide_index=True,
+            use_container_width=True,
+        )
+
+        st.caption(
+            "This replay session simulates runtime architecture only. It is not live EEG hardware, "
+            "not a medical or assistive communication claim, and not production reliability "
+            "evidence."
+        )
+
+
 def _render_evaluation(
     model: Any | None,
     x_test: np.ndarray | None,
@@ -887,6 +1049,7 @@ def main() -> None:
             "Overview",
             "Try the Demo",
             "Upload CSV",
+            "Replay Session",
             "Evaluation",
             "Methodology",
             "Teaching Mode",
@@ -903,12 +1066,14 @@ def main() -> None:
     with tabs[2]:
         _render_csv_upload(model, labels, expected_shape)
     with tabs[3]:
-        _render_evaluation(model, x_test, y_test, labels)
+        _render_replay_session()
     with tabs[4]:
-        _render_methodology()
+        _render_evaluation(model, x_test, y_test, labels)
     with tabs[5]:
-        _render_teaching_mode()
+        _render_methodology()
     with tabs[6]:
+        _render_teaching_mode()
+    with tabs[7]:
         _render_limitations_and_roadmap()
 
     _render_footer()

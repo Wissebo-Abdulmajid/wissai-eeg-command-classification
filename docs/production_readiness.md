@@ -6,11 +6,11 @@ Insufficient, Deferred, Not applicable.
 | Area | Status | Evidence / Notes |
 |---|---|---|
 | Product scope | Complete | Offline CSV/sample inference plus evaluation dashboard is documented. |
-| Real-time EEG streaming | Not applicable | Not implemented; documented as future work only. |
+| Real-time EEG streaming | Not applicable | Live hardware streaming is not implemented; documented as future work only. |
 | Repository hygiene | Partial | `.gitignore` exists; notebooks/data artefact decisions still need review. |
 | Reproducible setup | Partial | `pyproject.toml` exists; lockfile is not yet present. |
 | Code structure | Complete | Core modules live under `src/wissai/`; Streamlit app is under `app/`. |
-| Tests | Complete | Current pytest suite covers schema, preprocessing, inference, loaders, evaluation, and app import. |
+| Tests | Complete | Current pytest suite covers schema, preprocessing, inference, replay sessions, predictors, loaders, evaluation, and app import. |
 | CI | Complete | GitHub Actions runs compile, ruff, format check, and tests. |
 | Model governance | Partial | Model card/checksum manifest exist; recording-level baseline reporting has started; provenance and promotion criteria remain incomplete. |
 | Research evaluation | Partial/Improving | Private aggregate 10-command grouped-CV reporting exists, with macro F1 improved from `0.572` to `0.726`; no raw EEG is public. |
@@ -24,6 +24,20 @@ Insufficient, Deferred, Not applicable.
 | Observability | Missing | No logging, metrics, alerts, or monitoring dashboards. |
 | Documentation | Partial | README and governance docs exist; screenshots/demo media and final release notes remain pending. |
 | Backups/DR | Missing | Not applicable to local demo yet, but no hosted recovery plan exists. |
+
+## Replay Inference Status
+
+Replay-mode inference is implemented for public-safe simulation:
+
+- CSV replay stream to EEG window buffer;
+- deterministic feature extraction;
+- predictor interface with `DemoPredictor` and `SklearnPredictor`;
+- confidence thresholding with accepted/rejected events;
+- JSON session summaries under ignored report paths;
+- Streamlit Replay Session visualisation.
+
+This is not live EEG hardware support. The demo predictor is not a trained private EEG model and is
+not evidence of production, medical, clinical, or assistive communication reliability.
 
 ## Remaining Blockers Before Strong Public Release
 

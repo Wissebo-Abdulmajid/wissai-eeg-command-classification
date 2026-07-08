@@ -21,21 +21,29 @@ User browser
 - `src/wissai/data_schema.py`: user-facing EEG dataframe validation.
 - `src/wissai/preprocessing.py`: minimal inference-time windowing.
 - `src/wissai/training.py`: lightweight sklearn baseline pipeline for labelled CSV windows.
+- `src/wissai/features.py`: deterministic feature extraction for replay and baseline direction.
+- `src/wissai/predictors.py`: predictor interfaces, demo predictor, and sklearn wrapper.
 - `src/wissai/reporting.py`: JSON metrics, class distribution, and confusion matrix reports.
 - `src/wissai/model_loader.py`: local model/label/test-array discovery and loading.
 - `src/wissai/inference.py`: prediction wrapper returning structured output.
 - `src/wissai/evaluation.py`: confusion matrix and classification-report helpers.
-- `src/wissai/realtime/`: replay/simulation stream, buffer, and runtime scaffolding.
+- `src/wissai/realtime/`: replay/simulation stream, buffer, session, and runtime pipeline.
 
 ## Replay Runtime Implemented As Simulation
 
 ```text
 CSV replay stream
   -> EEG window buffer
-  -> optional inference callback
-  -> structured runtime events
+  -> feature extraction
+  -> predictor interface or dry run
+  -> confidence thresholding
+  -> typed session events and summary
+  -> JSON log / Streamlit visualisation
 ```
 
-This layer is replay/simulation only. Live hardware streaming remains future work and should not be
-claimed as implemented until device ingestion, latency handling, connection recovery, tests, and
-operational documentation exist.
+This layer is replay/simulation only. It can run with a deterministic demo predictor when private
+model artefacts are absent. Live hardware streaming remains future work and should not be claimed as
+implemented until device ingestion, latency handling, connection recovery, tests, and operational
+documentation exist.
+
+See [replay_inference.md](replay_inference.md) for the session pipeline.

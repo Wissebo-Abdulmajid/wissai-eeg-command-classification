@@ -6,7 +6,8 @@ dashboard and an emerging ML/BCI platform foundation.
 WissAI explores classification of mental/imagined command patterns from EEG-style CSV data
 containing channels such as `TP9`, `AF7`, `AF8`, and `TP10`. The current productionised scope is
 an offline demo workflow: validate EEG CSV files, create fixed-size windows, load local model
-artefacts when present, run sample or uploaded-file inference, and show saved evaluation outputs.
+artefacts when present, run sample or uploaded-file inference, replay CSV sessions through a
+live-like simulation pipeline, and show saved evaluation outputs.
 
 ## What This Project Is Not
 
@@ -23,6 +24,8 @@ Implemented scope:
 - config-driven dataset inventory and baseline training scaffolding;
 - recording-level cross-validation support for leakage-aware EEG evaluation;
 - replay/simulation runtime scaffolding for CSV streams;
+- replay-mode inference sessions with feature extraction, predictor interfaces, confidence
+  thresholding, accepted/rejected command events, and JSON logs;
 - research/evaluation dashboard in Streamlit;
 - model and label artefact discovery from local folders;
 - schema validation for EEG CSV uploads;
@@ -48,6 +51,9 @@ Future scope:
 - EEG CSV schema validation: [src/wissai/data_schema.py](src/wissai/data_schema.py)
 - Sliding-window preprocessing: [src/wissai/preprocessing.py](src/wissai/preprocessing.py)
 - Replay/simulation runtime scaffold: [src/wissai/realtime](src/wissai/realtime)
+- Feature extraction utilities: [src/wissai/features.py](src/wissai/features.py)
+- Predictor interfaces and demo predictor: [src/wissai/predictors.py](src/wissai/predictors.py)
+- Replay session CLI: [scripts/run_replay_session.py](scripts/run_replay_session.py)
 - Model artefact discovery/loading: [src/wissai/model_loader.py](src/wissai/model_loader.py)
 - Structured inference output: [src/wissai/inference.py](src/wissai/inference.py)
 - Evaluation helpers: [src/wissai/evaluation.py](src/wissai/evaluation.py)
@@ -67,7 +73,9 @@ src/wissai/
   preprocessing.py          # Minimal inference-time windowing
   training.py               # Lightweight baseline training foundation
   reporting.py              # Metrics/report JSON helpers
-  realtime/                 # CSV replay/simulation runtime scaffold
+  features.py               # Deterministic public-safe EEG window features
+  predictors.py             # Predictor interfaces and demo/sklearn wrappers
+  realtime/                 # CSV replay/simulation runtime and session pipeline
   model_loader.py           # Local artefact discovery/loading
   inference.py              # Model prediction wrapper
   evaluation.py             # Confusion matrix/report helpers
@@ -128,6 +136,7 @@ python -m compileall src app tests scripts
 python -m ruff check src app tests scripts
 python -m ruff format --check src app tests scripts
 python -m pytest -q
+python scripts/run_replay_session.py --csv Data/sample/sample_eeg.csv --demo-predictor --out reports/replay_sample_session.json
 ```
 
 The current tests are lightweight and do not require local `.keras` or `.npy` artefacts.
@@ -199,18 +208,20 @@ The repository now includes first vertical slices for the long-term platform:
   provide a testable foundation.
 - Recording-level evaluation: grouped and class-balanced recording CV help prevent overlapping
   windows from the same recording appearing in both train and test splits.
-- Replay-mode BCI runtime: CSV rows can be replayed through a stream and window buffer with an
-  optional inference callback.
+- Replay-mode BCI runtime: CSV rows can be replayed through stream, window buffer, feature
+  extraction, predictor interface, confidence thresholding, and session summary/log output.
 - Production pathway: generated reports are kept out of git, model binaries are not saved by
   default, and private-data hooks are documented as local/institutional only.
 
 See [docs/ml_pipeline.md](docs/ml_pipeline.md),
-[docs/realtime_replay.md](docs/realtime_replay.md), and
+[docs/realtime_replay.md](docs/realtime_replay.md),
+[docs/replay_inference.md](docs/replay_inference.md), and
 [docs/teaching_mode.md](docs/teaching_mode.md).
 
-Real hardware streaming is not implemented yet. Replay mode is the engineering bridge for testing
-runtime interfaces before any device-specific integration. Raw EEG data remains private unless a
-future release is explicitly approved.
+Real hardware streaming is not implemented yet. `DemoPredictor` is deterministic simulation only,
+not a trained EEG model. Replay mode is the engineering bridge for testing runtime interfaces
+before any device-specific integration. Raw EEG data remains private unless a future release is
+explicitly approved.
 
 ## Results
 

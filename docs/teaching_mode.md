@@ -15,9 +15,15 @@ Teaching Mode covers:
 - why macro F1 matters when some command labels are harder than others;
 - the difference between offline inference, baseline training, replay-mode runtime, and real
   hardware streaming.
+- how replay sessions use feature extraction, a predictor interface, confidence thresholding, and
+  accepted/rejected events without requiring private artefacts.
 
 The interactive section loads `Data/sample/sample_eeg.csv`, previews rows, validates the schema,
 creates windows, counts them, and plots the four public-safe channel traces.
+
+The Replay Session tab complements Teaching Mode by running the public synthetic CSV through the
+runtime path. Dry-run mode emits window events only. Demo predictor mode emits deterministic
+simulated predictions and clearly labels them as not trained EEG model outputs.
 
 Teaching Mode is intended for brain analytics education and platform transparency. It does not
 make medical, clinical, or assistive communication claims.
