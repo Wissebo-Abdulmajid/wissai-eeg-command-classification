@@ -1,0 +1,70 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Local virtual environments
+.venv/
+venv/
+env/
+wissai_env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Streamlit local state and secrets
+.streamlit/cache/
+.streamlit/secrets.toml
+
+# Local environment and secret files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa*
+
+# Generated logs and local runtime files
+*.log
+logs/
+
+# Generated research/evaluation outputs
+Outputs/
+outputs/
+3.png
+
+# Large/generated model and array artefacts.
+# Track these only intentionally, preferably with model documentation,
+# checksums, or Git LFS/external artefact storage.
+*.keras
+*.h5
+*.hdf5
+*.ckpt
+*.pt
+*.pth
+*.onnx
+*.npy
+
+# Private/raw data staging areas. Existing tracked research CSVs are not
+# affected by ignore rules; use `git rm --cached Data/*.csv` if full raw EEG
+# recordings should be removed from future public commits while kept locally.
+Data/*.csv
+data/raw/
+data/private/
+Data/private/
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
