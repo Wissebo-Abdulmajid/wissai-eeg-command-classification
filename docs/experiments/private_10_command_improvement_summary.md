@@ -4,6 +4,12 @@ This is a public-safe aggregate research update from a private EEG improvement p
 recordings remain private. The results below are not a production claim, clinical claim, medical
 claim, assistive-readiness claim, or evidence of real-time hardware support.
 
+**M7 reproducibility notice:** The macro F1 around `0.73` documented here is now treated as an
+exploratory grouped-CV result, not the locked promoted private baseline. A later reconciliation
+identified material fold/model-seed sensitivity on the small private dataset. The current promoted
+self-contained replay-compatible private registry baseline reaches macro F1 around `0.67`. See
+[Private 10-Command Reproducibility Note](private_10_command_reproducibility_note.md).
+
 ## Scope
 
 - Documents aggregate metrics only.
@@ -53,6 +59,10 @@ equal weight and keeps weak labels visible.
 |---|---:|---:|---:|
 | ExtraTreesClassifier | 0.753 | 0.726 | 0.730 |
 
+This run is retained as useful exploratory improvement evidence. It is not the promoted
+replay-compatible baseline because the exact fold IDs, feature implementation/order, and model seed
+were not fully preserved.
+
 ### Improvement Delta
 
 | Metric | Delta |
@@ -61,7 +71,7 @@ equal weight and keeps weak labels visible.
 | Macro F1 | +0.154 |
 | Weighted F1 | +0.140 |
 
-## Best Configuration
+## Exploratory Configuration
 
 | Component | Setting |
 |---|---|
@@ -72,7 +82,8 @@ equal weight and keeps weak labels visible.
 | Parameters | `n_estimators=300`, `min_samples_leaf=4`, `class_weight=balanced` |
 
 This configuration improved the grouped-CV baseline while staying within classical machine
-learning. That is the appropriate benchmark at this dataset scale.
+learning. It remains useful research evidence, but it should not be advertised as the current
+promoted baseline.
 
 ## Per-Class Behaviour
 
@@ -125,7 +136,12 @@ policy, not proof of production reliability.
 
 The private grouped-CV result shows useful signal in the 10-command EEG dataset. Moving from macro
 F1 `0.572` to `0.726` is a meaningful exploratory improvement under a stricter recording-level
-evaluation protocol.
+evaluation protocol, but M7 reconciliation showed that metrics vary materially across fold
+assignment and model-seed choices on this small dataset.
+
+The current promoted self-contained replay-compatible private registry model reaches macro F1
+around `0.67`, with accuracy around `0.70` and weighted F1 around `0.67`. The higher exploratory
+result should remain visible as research evidence, not promoted as the main locked baseline.
 
 The result is still not production-grade. The dataset remains small, per-class estimates are based
 on few recordings, weak labels need targeted improvement, and confidence thresholding reduces
@@ -141,6 +157,8 @@ the preprocessing, split, registry, and rejection policies are more mature.
 - Collect more recordings, with a minimum target of 20-30 recordings per command across multiple
   sessions and a consistent protocol.
 - Improve weak labels, especially `no`, `help`, `left`, `go`, and related confusion pairs.
+- Lock fold assignments, model seeds, feature implementation, and feature order for every promoted
+  baseline.
 - Validate preprocessing parity between training, evaluation, replay, and inference paths.
 - Add model registry metadata, checksums, provenance, and promotion criteria.
 - Define a confidence/rejection policy before any user-facing reliability claim.

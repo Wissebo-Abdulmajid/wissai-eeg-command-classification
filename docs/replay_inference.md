@@ -38,6 +38,11 @@ private model binaries. It is not a trained EEG model and must not be reported a
 Future private or approved models can be connected through the predictor interface, provided the
 model feature expectations match the selected feature extractor.
 
+Promoting a private replay-compatible model requires feature/preprocessing parity with training,
+locked fold assignments for evaluation, saved model seeds/configuration, and registry metadata. A
+higher exploratory metric without those details should remain research evidence rather than the
+main promoted baseline.
+
 ## Feature Sets
 
 Supported replay feature sets:

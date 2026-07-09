@@ -81,10 +81,19 @@ careful interpretation because per-label estimates can move substantially when o
 recordings are available per class. See
 [docs/experiments/private_10_command_baseline_summary.md](experiments/private_10_command_baseline_summary.md).
 
-A later private improvement phase used aggregate reporting only and improved macro F1 from `0.572`
-to `0.726` with an ExtraTreesClassifier, clipped preprocessing, shorter overlapping windows, and
-extended statistical features. See
-[docs/experiments/private_10_command_improvement_summary.md](experiments/private_10_command_improvement_summary.md).
+A later private improvement phase used aggregate reporting only and showed that macro F1 could
+reach around `0.73` with an ExtraTreesClassifier, clipped preprocessing, shorter overlapping
+windows, and extended statistical features. M7 reconciliation found that the small private EEG
+dataset is materially sensitive to fold assignment and model seed. The current promoted
+self-contained replay-compatible private registry baseline reaches macro F1 around `0.67`. See
+[docs/experiments/private_10_command_improvement_summary.md](experiments/private_10_command_improvement_summary.md)
+and
+[docs/experiments/private_10_command_reproducibility_note.md](experiments/private_10_command_reproducibility_note.md).
+
+Promoted baselines require locked fold assignments, saved model seeds/configuration, complete
+feature specifications, checksums, and preprocessing/feature parity across training, replay, and
+inference. Without those details, a result can be useful exploratory evidence without being a
+promoted replay-compatible baseline.
 
 ## Systematic Ablation Discipline
 

@@ -46,4 +46,9 @@ model artefacts are absent. Live hardware streaming remains future work and shou
 implemented until device ingestion, latency handling, connection recovery, tests, and operational
 documentation exist.
 
+For private model promotion, the architecture depends on reproducibility metadata as much as code:
+locked recording folds, saved model seeds/configuration, complete feature specifications, checksums,
+and preprocessing parity across training, replay, and inference. Small EEG datasets are sensitive
+to fold composition, so exploratory metrics are not enough for replay-compatible baseline status.
+
 See [replay_inference.md](replay_inference.md) for the session pipeline.

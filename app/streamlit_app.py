@@ -47,6 +47,9 @@ SAMPLE_CSV_PATH = PROJECT_ROOT / "Data" / "sample" / "sample_eeg.csv"
 IMPROVEMENT_SUMMARY_PATH = (
     PROJECT_ROOT / "docs" / "experiments" / "private_10_command_improvement_summary.md"
 )
+REPRODUCIBILITY_NOTE_PATH = (
+    PROJECT_ROOT / "docs" / "experiments" / "private_10_command_reproducibility_note.md"
+)
 
 
 def _relative(path: Path | None) -> str:
@@ -402,20 +405,27 @@ def _render_overview(labels: list[str], artifact_error: ArtifactError | None) ->
 
 def _render_research_results() -> None:
     summary_doc = _relative(IMPROVEMENT_SUMMARY_PATH)
+    reproducibility_note = _relative(REPRODUCIBILITY_NOTE_PATH)
     with st.container(border=True):
         st.subheader("Research Results")
         st.markdown(
             """
-            Private aggregate 10-command grouped-CV research reached macro F1 `0.726` with an
-            exploratory classical model. Raw EEG remains private, and this is not production
-            reliability, clinical readiness, assistive readiness, or real-time hardware evidence.
+            Private grouped-CV experiments show useful signal for 10-command EEG classification.
+            The promoted private replay-compatible registry baseline reaches macro F1 around
+            `0.67`. An earlier exploratory grouped-CV run reached around `0.73`, but metrics are
+            fold-sensitive because the private dataset is small. Raw EEG remains private, and this
+            is not production reliability, clinical readiness, assistive readiness, or real-time
+            hardware evidence.
             """
         )
         cols = st.columns(3)
-        cols[0].metric("Best macro F1", "0.726", "Grouped recording-level CV")
-        cols[1].metric("Commands", "10", "Aggregate private evaluation")
+        cols[0].metric("Promoted macro F1", "~0.67", "Replay-compatible private baseline")
+        cols[1].metric("Exploratory macro F1", "~0.73", "Fold-sensitive grouped CV")
         cols[2].metric("Raw EEG", "Private", "Synthetic public sample only")
-        st.markdown(f"[Read the aggregate improvement summary]({summary_doc}).")
+        st.markdown(
+            f"[Read the aggregate improvement summary]({summary_doc}) and "
+            f"[reproducibility note]({reproducibility_note})."
+        )
 
 
 def _render_artifact_panel(

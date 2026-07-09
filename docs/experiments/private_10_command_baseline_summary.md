@@ -4,10 +4,13 @@ This page documents a private EEG baseline experiment using aggregate results on
 release raw EEG rows, private file paths, private inventory JSON, file hashes, individual recording
 metadata, notebooks, arrays, or model binaries.
 
-**Historical baseline note:** A later improvement phase raised macro F1 from `0.572` to `0.726`
-under the same public-safe aggregate reporting boundary. This page remains the historical baseline.
-See
-[Private 10-Command Baseline Improvement Summary](private_10_command_improvement_summary.md).
+**Historical baseline note:** A later improvement phase showed macro F1 could reach around `0.73`
+under another leakage-safe grouped fold assignment. M7 reconciliation later promoted the
+self-contained replay-compatible private registry model at around `0.67` macro F1 because it
+preserves the reproducibility metadata needed for replay-compatible baseline status. This page
+remains the historical baseline. See
+[Private 10-Command Baseline Improvement Summary](private_10_command_improvement_summary.md) and
+[Private 10-Command Reproducibility Note](private_10_command_reproducibility_note.md).
 
 ## Dataset Summary
 

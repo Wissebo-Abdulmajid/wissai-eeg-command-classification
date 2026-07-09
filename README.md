@@ -232,14 +232,18 @@ pipeline still need formal documentation.
 
 ### Private Research Results
 
-A private 10-command grouped-CV baseline exists using aggregate private data only. A later
-exploratory classical-model improvement reached macro F1 around `0.73` under recording-level
-cross-validation, improving the historical Random Forest baseline macro F1 from `0.572` to `0.726`.
+Private grouped-CV experiments show useful signal for 10-command EEG classification. The current
+promoted replay-compatible private registry baseline reaches macro F1 around `0.67`. An earlier
+exploratory grouped-CV run reached around `0.73`, but that result is not the locked promoted
+baseline.
+
+This sensitivity reinforces the need for more data, locked folds, and careful experiment tracking.
 
 Raw EEG remains private. The public repository includes synthetic sample data, evaluation
 framework code, templates, and public-safe aggregate summaries only:
 [baseline summary](docs/experiments/private_10_command_baseline_summary.md) and
-[improvement summary](docs/experiments/private_10_command_improvement_summary.md).
+[improvement summary](docs/experiments/private_10_command_improvement_summary.md). See also the
+[reproducibility note](docs/experiments/private_10_command_reproducibility_note.md).
 
 These results are research evidence, not production reliability, clinical readiness, assistive
 communication readiness, or real-time hardware evidence.
