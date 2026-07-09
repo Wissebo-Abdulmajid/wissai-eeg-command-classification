@@ -1,0 +1,26 @@
+services:
+  wissai-api:
+    build: .
+    image: wissai-platform:local
+    environment:
+      APP_ENV: local
+      WISSAI_MODE: public_classroom
+      LOG_LEVEL: INFO
+      MAX_UPLOAD_ROWS: "5000"
+      DEMO_MAX_WINDOWS: "25"
+    ports:
+      - "8080:8080"
+
+  wissai-streamlit:
+    build: .
+    image: wissai-platform:local
+    command: ["python", "-m", "streamlit", "run", "app/streamlit_app.py", "--server.address", "0.0.0.0", "--server.port", "8501"]
+    environment:
+      APP_ENV: local
+      WISSAI_MODE: public_classroom
+      LOG_LEVEL: INFO
+    ports:
+      - "8501:8501"
+    profiles:
+      - teaching
+

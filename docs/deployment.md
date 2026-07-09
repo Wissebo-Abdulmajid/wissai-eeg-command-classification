@@ -1,9 +1,9 @@
 # Deployment Guide
 
-WissAI's first public deployment target is a Streamlit Community Cloud classroom demo. The hosted
-app is intended for students and lecturers who need to inspect the dashboard, Teaching Mode,
-synthetic EEG lab, replay-mode simulation, and public-safe research summaries without cloning the
-repository.
+WissAI now has two public deployment surfaces: a FastAPI backend as the container-ready platform
+foundation and a Streamlit classroom dashboard for teaching and research inspection. The hosted
+Streamlit app remains useful for students and lecturers, but it is not the final production
+architecture.
 
 This deployment is educational. It is not a medical, clinical, assistive, emergency, live hardware,
 or production reliability claim.
@@ -19,6 +19,18 @@ The public Streamlit deployment should demonstrate:
 - public-safe aggregate research summaries and governance docs;
 - clear missing-artefact handling when private model files are absent.
 
+## FastAPI Backend Deployment Purpose
+
+The API service is the serious deployment foundation for:
+
+- health and readiness checks;
+- public metadata over supported columns, feature sets, labels, modes, and limitations;
+- CSV schema validation from request text;
+- window-count summaries without raw EEG rows;
+- replay simulation with `DemoPredictor` or dry-run mode;
+- structured teaching lesson metadata;
+- container hosting on Cloud Run or an institutional platform.
+
 ## Included
 
 - `app/streamlit_app.py` as the Streamlit entrypoint.
@@ -29,6 +41,9 @@ The public Streamlit deployment should demonstrate:
 - `requirements.txt` for public demo deployment dependencies.
 - `.streamlit/config.toml` for safe public theme/config settings.
 - `scripts/smoke_deployment.py` for local and CI deployment smoke checks.
+- `backend/` as the FastAPI API package.
+- `scripts/smoke_backend.py` for API smoke checks.
+- `Dockerfile`, `docker-compose.yml`, and `.dockerignore` for container builds.
 
 ## Intentionally Excluded
 
@@ -39,6 +54,7 @@ The public Streamlit deployment should demonstrate:
 - `.streamlit/secrets.toml` or any credentials.
 - TensorFlow in the public deployment dependency set.
 - Local Windows paths or private filesystem assumptions.
+- Secrets in images or compose files.
 
 ## Required Files
 
@@ -52,6 +68,29 @@ Minimum files required for the Streamlit Community Cloud classroom demo:
 - `docs/**`
 
 ## Local Deployment Command
+
+Run the API:
+
+```bash
+uvicorn backend.main:app --host 0.0.0.0 --port 8080
+```
+
+Run the backend smoke check:
+
+```bash
+python scripts/smoke_backend.py
+```
+
+Build and run the backend container:
+
+```bash
+docker build -t wissai-platform:local .
+docker compose up wissai-api
+```
+
+The API listens on `http://localhost:8080`.
+
+Run the optional Streamlit teaching interface:
 
 Install the public demo dependencies, then run:
 
@@ -140,10 +179,13 @@ Render:
 - Add a minimal web service start command for Streamlit.
 - Reuse `requirements.txt` unless a container image is introduced.
 
-Docker:
+Docker and Cloud Run:
 
-- Add a Dockerfile only after validating the image locally.
+- The default container command runs the FastAPI backend on port `8080`.
 - Keep TensorFlow out of the public image unless approved artefacts require it.
+- Build images in CI as a readiness gate; do not push or deploy automatically until a release
+  process is approved.
+- Cloud Run or institutional container hosting are the preferred serious platform targets.
 
 Institutional/private deployment:
 

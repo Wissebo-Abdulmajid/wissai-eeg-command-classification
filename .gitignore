@@ -19,6 +19,7 @@ env/
 wissai_env/
 
 # Jupyter
+*.ipynb
 .ipynb_checkpoints/
 
 # Streamlit local state and secrets
@@ -54,11 +55,17 @@ reports/
 *.pth
 *.onnx
 *.npy
+*.joblib
+*.pkl
+private_models/
 
 # Private/raw data staging areas. Existing tracked research CSVs are not
 # affected by ignore rules; use `git rm --cached Data/*.csv` if full raw EEG
 # recordings should be removed from future public commits while kept locally.
 Data/*.csv
+Data/**/*.csv
+!Data/sample/
+!Data/sample/sample_eeg.csv
 data/raw/
 data/private/
 Data/private/

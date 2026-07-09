@@ -5,17 +5,20 @@ Use this checklist before publishing a classroom deployment URL, GitHub release,
 ## Pre-Release Checks
 
 - Confirm `git status --short` contains only intentional release changes.
-- Run `python -m compileall src app tests scripts`.
-- Run `python -m ruff check src app tests scripts`.
-- Run `python -m ruff format --check src app tests scripts`.
+- Run `python -m compileall src app backend tests scripts`.
+- Run `python -m ruff check src app backend tests scripts`.
+- Run `python -m ruff format --check src app backend tests scripts`.
 - Run `python -m pytest -q`.
 - Run `python scripts/smoke_deployment.py`.
+- Run `python scripts/smoke_backend.py`.
+- Run `docker build -t wissai-platform:ci .` when Docker is available.
 - Run `git diff --check`.
 
 ## CI Status
 
 - Confirm GitHub Actions passes on `main` or the release branch.
 - Confirm CI includes the deployment smoke check.
+- Confirm CI includes the backend smoke check and container build check.
 - Confirm CI does not require private data, model binaries, notebooks, or TensorFlow.
 
 ## Data And Privacy Check
@@ -47,6 +50,15 @@ Use this checklist before publishing a classroom deployment URL, GitHub release,
 - Confirm `python scripts/smoke_deployment.py` passes.
 - Confirm app startup succeeds without model artefacts.
 - Confirm Teaching Mode and Replay Session work with the synthetic sample.
+
+## API And Container Checklist
+
+- Confirm `uvicorn backend.main:app --host 0.0.0.0 --port 8080` starts locally.
+- Confirm `/health`, `/ready`, `/api/v1/metadata`, and `/api/v1/replay` work.
+- Confirm replay responses contain event summaries only, not raw EEG rows.
+- Confirm the Docker image starts as the FastAPI backend by default.
+- Confirm `docker compose up wissai-api` exposes the API on port `8080`.
+- Confirm the optional Streamlit compose profile is teaching-only.
 
 ## Post-Deployment Classroom Checklist
 

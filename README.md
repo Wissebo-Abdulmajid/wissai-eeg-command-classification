@@ -1,24 +1,44 @@
-# WissAI: EEG Command Classification Demo
+# WissAI: EEG Command Classification Platform
 
-Research prototype for EEG-based command classification with a productionised Streamlit inference
-dashboard, Teaching Mode v2, and an emerging ML/BCI platform foundation.
+Research prototype for EEG-based command classification with a reusable ML core, a FastAPI
+backend foundation, a Streamlit teaching dashboard, and an emerging containerised ML/BCI platform
+direction.
 
 WissAI explores classification of mental/imagined command patterns from EEG-style CSV data
-containing channels such as `TP9`, `AF7`, `AF8`, and `TP10`. The current productionised scope is
-an offline demo workflow: validate EEG CSV files, create fixed-size windows, load local model
-artefacts when present, run sample or uploaded-file inference, replay CSV sessions through a
-live-like simulation pipeline, and show saved evaluation outputs.
+containing channels such as `TP9`, `AF7`, `AF8`, and `TP10`. The current public scope is an
+offline, public-safe workflow: validate EEG CSV files, create fixed-size windows, run replay
+sessions with a deterministic demo predictor, expose teaching content, and preserve clear
+boundaries around private data and model artefacts.
 
 ## What This Project Is Not
 
 WissAI is not a medical device, not clinical-grade, not a guaranteed assistive communication
-product, and not a mind-reading system. The current repository does not implement live EEG device
-streaming. Real-time Muse-style integration is future work.
+product, not an emergency tool, and not a mind-reading system. The current repository does not
+implement live EEG device streaming. Real-time Muse-style integration is future work.
+
+## Platform Modes
+
+- Public Classroom Mode: synthetic sample data, teaching content, CSV validation, windowing, and
+  demo replay only.
+- Private Research Mode: future institutional mode for approved private EEG data, model registry
+  controls, authenticated access, and stricter governance.
+- Future Live BCI Mode: future device-adapter work after offline and replay workflows are
+  validated.
+
+Current deployable services:
+
+- FastAPI backend: API-first platform foundation on port `8080`.
+- Streamlit teaching interface: classroom/research dashboard on port `8501`.
+
+The planned premium frontend is a Next.js/React application tracked in
+[docs/frontend_blueprint.md](docs/frontend_blueprint.md).
 
 ## Current Scope
 
 Implemented scope:
 
+- FastAPI API service for health, readiness, metadata, CSV validation, windowing, replay, and
+  teaching lessons;
 - offline EEG CSV/sample inference;
 - Teaching Mode v2 for public synthetic data, student labs, and lecturer-guided ML evaluation;
 - config-driven dataset inventory and baseline training scaffolding;
@@ -31,6 +51,7 @@ Implemented scope:
 - schema validation for EEG CSV uploads;
 - fixed-size sliding-window preprocessing;
 - reusable Python package under `src/wissai`;
+- Docker container foundation for the API service;
 - pytest, ruff, and GitHub Actions CI.
 
 Future scope:
@@ -39,12 +60,18 @@ Future scope:
 - documented 10-command model alignment;
 - hosted demo with documented artefact download/checksum process;
 - optional real hardware EEG stream ingestion after offline and replay workflows are stable.
+- premium Next.js/React frontend for the serious product experience.
 
 ## Key Features
 
 - Polished Streamlit dashboard with Overview, Try the Demo, Upload CSV, Replay Session,
   Evaluation, Methodology, Teaching Mode, and Limitations sections:
   [app/streamlit_app.py](app/streamlit_app.py)
+- FastAPI backend: [backend](backend)
+- API documentation: [docs/api.md](docs/api.md)
+- Production architecture: [docs/production_architecture.md](docs/production_architecture.md)
+- Frontend blueprint: [docs/frontend_blueprint.md](docs/frontend_blueprint.md)
+- DevSecOps checklist: [docs/devsecops_checklist.md](docs/devsecops_checklist.md)
 - Teaching Mode v2 lecturer guide: [docs/teaching_mode.md](docs/teaching_mode.md)
 - Student teaching lab: [docs/teaching_lab.md](docs/teaching_lab.md)
 - Config-driven ML pipeline foundation: [configs](configs)
@@ -67,7 +94,12 @@ Future scope:
 
 ```text
 app/
-  streamlit_app.py          # Preferred Streamlit demo entrypoint
+  streamlit_app.py          # Streamlit teaching/research interface
+backend/
+  main.py                   # FastAPI application entrypoint
+  schemas.py                # Pydantic request/response contracts
+  services.py               # Public-safe API service layer
+  settings.py               # Non-secret runtime settings
 src/wissai/
   config.py                 # Paths, labels, EEG columns, window defaults
   config_loader.py          # YAML config loading and validation
@@ -83,7 +115,7 @@ src/wissai/
   inference.py              # Model prediction wrapper
   evaluation.py             # Confusion matrix/report helpers
 configs/                    # Public and private-template pipeline configs
-scripts/                    # CLI entrypoints for inventory and baseline training
+scripts/                    # CLI entrypoints and smoke checks
 tests/                      # Pytest suite using deterministic fixtures
 Data/sample/                # Synthetic public sample CSV for validation/windowing
 docs/                       # Methodology, limitations, governance, deployment notes
@@ -111,7 +143,25 @@ python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
 ```
 
-## Run The App
+## Run The API
+
+```bash
+uvicorn backend.main:app --host 0.0.0.0 --port 8080
+```
+
+Useful public endpoints:
+
+- `GET /health`
+- `GET /ready`
+- `GET /api/v1/metadata`
+- `POST /api/v1/validate-csv`
+- `POST /api/v1/window`
+- `POST /api/v1/replay`
+- `GET /api/v1/teaching/lessons`
+
+See [docs/api.md](docs/api.md) for request and response examples.
+
+## Run The Streamlit Teaching Interface
 
 ```bash
 python -m streamlit run app/streamlit_app.py
@@ -123,20 +173,31 @@ of failing with an unexplained traceback.
 The public dashboard still supports CSV validation and window creation with the bundled synthetic
 sample even when local model binaries are absent.
 
-## Public Classroom Demo Deployment
+## Docker
 
-WissAI is deployment-ready for a public Streamlit Community Cloud classroom demo; hosted URL to be
-added after Streamlit Cloud verification.
+```bash
+docker build -t wissai-platform:local .
+docker compose up wissai-api
+```
+
+The default container service runs FastAPI on `http://localhost:8080`.
+
+The optional Streamlit teaching service can be started with:
+
+```bash
+docker compose --profile teaching up wissai-streamlit
+```
+
+No secrets are required for public classroom mode.
+
+## Deployment Direction
+
+WissAI is now container-ready for an API-first public classroom backend. Streamlit remains available
+as a classroom dashboard, but it is not the final production architecture.
 
 The public deployment uses only the bundled synthetic sample data, Teaching Mode, replay-mode
 simulation, and `DemoPredictor`. It does not require private EEG data, private model binaries,
 notebooks, TensorFlow, or local Windows paths.
-
-Local run command:
-
-```bash
-python -m streamlit run app/streamlit_app.py
-```
 
 Deployment details and verification steps are in [docs/deployment.md](docs/deployment.md).
 Screenshots should be added only after hosted deployment verification and must not show private
@@ -145,19 +206,21 @@ data, local paths, or unreviewed model outputs.
 ## Run Tests And Checks
 
 ```bash
-python -m compileall src app tests scripts
-python -m ruff check src app tests scripts
-python -m ruff format --check src app tests scripts
+python -m compileall src app backend tests scripts
+python -m ruff check src app backend tests scripts
+python -m ruff format --check src app backend tests scripts
 python -m pytest -q
 python scripts/smoke_deployment.py
+python scripts/smoke_backend.py
+docker build -t wissai-platform:ci .
 ```
 
 For parity with CI after the platform scaffold, include scripts:
 
 ```bash
-python -m compileall src app tests scripts
-python -m ruff check src app tests scripts
-python -m ruff format --check src app tests scripts
+python -m compileall src app backend tests scripts
+python -m ruff check src app backend tests scripts
+python -m ruff format --check src app backend tests scripts
 python -m pytest -q
 python scripts/run_replay_session.py --csv Data/sample/sample_eeg.csv --demo-predictor --out reports/replay_sample_session.json
 ```
@@ -228,6 +291,8 @@ The repository now includes first vertical slices for the long-term platform:
 - Educational platform: Streamlit Teaching Mode v2 explains schema validation, windowing, feature
   extraction, leakage-aware evaluation, macro F1, confidence thresholds, replay simulation, and
   responsible data boundaries.
+- API platform: FastAPI exposes stable public endpoints over the existing ML package without
+  loading private artefacts.
 - Reproducible ML pipeline: YAML configs, dataset inventory, baseline training, and JSON reporting
   provide a testable foundation.
 - Recording-level evaluation: grouped and class-balanced recording CV help prevent overlapping
@@ -235,13 +300,16 @@ The repository now includes first vertical slices for the long-term platform:
 - Replay-mode BCI runtime: CSV rows can be replayed through stream, window buffer, feature
   extraction, predictor interface, confidence thresholding, and session summary/log output.
 - Production pathway: generated reports are kept out of git, model binaries are not saved by
-  default, and private-data hooks are documented as local/institutional only.
+  default, Docker builds are checked in CI, and private-data hooks are documented as
+  local/institutional only.
 
 See [docs/ml_pipeline.md](docs/ml_pipeline.md),
 [docs/realtime_replay.md](docs/realtime_replay.md),
 [docs/replay_inference.md](docs/replay_inference.md),
 [docs/teaching_mode.md](docs/teaching_mode.md), and
-[docs/teaching_lab.md](docs/teaching_lab.md).
+[docs/teaching_lab.md](docs/teaching_lab.md). See also
+[docs/production_architecture.md](docs/production_architecture.md) and
+[docs/api.md](docs/api.md).
 
 Real hardware streaming is not implemented yet. `DemoPredictor` is deterministic simulation only,
 not a trained EEG model. Replay mode is the engineering bridge for testing runtime interfaces
@@ -298,6 +366,7 @@ Important limitations are documented in [docs/limitations.md](docs/limitations.m
 - Add model registry metadata, checksums, and promotion criteria.
 - Produce a formal evaluation report.
 - Verify and publish the Streamlit Community Cloud classroom demo URL.
+- Build the M11B premium Next.js/React frontend against the FastAPI API.
 - Add artefact hosting only after public-safe model release approval.
 - Add deployment hardening, monitoring, and operational runbooks.
 - Extend replay-mode runtime toward real hardware ingestion only after offline and simulation
