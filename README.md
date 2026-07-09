@@ -1,7 +1,7 @@
 # WissAI: EEG Command Classification Demo
 
 Research prototype for EEG-based command classification with a productionised Streamlit inference
-dashboard and an emerging ML/BCI platform foundation.
+dashboard, Teaching Mode v2, and an emerging ML/BCI platform foundation.
 
 WissAI explores classification of mental/imagined command patterns from EEG-style CSV data
 containing channels such as `TP9`, `AF7`, `AF8`, and `TP10`. The current productionised scope is
@@ -20,7 +20,7 @@ streaming. Real-time Muse-style integration is future work.
 Implemented scope:
 
 - offline EEG CSV/sample inference;
-- teaching-mode walkthrough for public synthetic data;
+- Teaching Mode v2 for public synthetic data, student labs, and lecturer-guided ML evaluation;
 - config-driven dataset inventory and baseline training scaffolding;
 - recording-level cross-validation support for leakage-aware EEG evaluation;
 - replay/simulation runtime scaffolding for CSV streams;
@@ -42,8 +42,11 @@ Future scope:
 
 ## Key Features
 
-- Polished Streamlit dashboard with Overview, Try the Demo, Upload CSV, Evaluation, Methodology,
-  Teaching Mode, and Limitations sections: [app/streamlit_app.py](app/streamlit_app.py)
+- Polished Streamlit dashboard with Overview, Try the Demo, Upload CSV, Replay Session,
+  Evaluation, Methodology, Teaching Mode, and Limitations sections:
+  [app/streamlit_app.py](app/streamlit_app.py)
+- Teaching Mode v2 lecturer guide: [docs/teaching_mode.md](docs/teaching_mode.md)
+- Student teaching lab: [docs/teaching_lab.md](docs/teaching_lab.md)
 - Config-driven ML pipeline foundation: [configs](configs)
 - Dataset inventory CLI: [scripts/inventory_data.py](scripts/inventory_data.py)
 - Baseline training CLI: [scripts/train_baseline.py](scripts/train_baseline.py)
@@ -202,8 +205,9 @@ as public performance claims unless rebuilt with recording-level splits. See
 
 The repository now includes first vertical slices for the long-term platform:
 
-- Educational platform: Streamlit Teaching Mode explains schema validation, windowing, synthetic
-  sample data, and responsible data boundaries.
+- Educational platform: Streamlit Teaching Mode v2 explains schema validation, windowing, feature
+  extraction, leakage-aware evaluation, macro F1, confidence thresholds, replay simulation, and
+  responsible data boundaries.
 - Reproducible ML pipeline: YAML configs, dataset inventory, baseline training, and JSON reporting
   provide a testable foundation.
 - Recording-level evaluation: grouped and class-balanced recording CV help prevent overlapping
@@ -215,8 +219,9 @@ The repository now includes first vertical slices for the long-term platform:
 
 See [docs/ml_pipeline.md](docs/ml_pipeline.md),
 [docs/realtime_replay.md](docs/realtime_replay.md),
-[docs/replay_inference.md](docs/replay_inference.md), and
-[docs/teaching_mode.md](docs/teaching_mode.md).
+[docs/replay_inference.md](docs/replay_inference.md),
+[docs/teaching_mode.md](docs/teaching_mode.md), and
+[docs/teaching_lab.md](docs/teaching_lab.md).
 
 Real hardware streaming is not implemented yet. `DemoPredictor` is deterministic simulation only,
 not a trained EEG model. Replay mode is the engineering bridge for testing runtime interfaces

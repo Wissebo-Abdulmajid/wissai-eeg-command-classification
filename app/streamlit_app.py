@@ -30,6 +30,7 @@ from wissai.evaluation import (  # noqa: E402
     classification_report_dataframe,
     confusion_matrix_dataframe,
 )
+from wissai.features import extract_features_for_windows  # noqa: E402
 from wissai.inference import predict_windows  # noqa: E402
 from wissai.model_loader import (  # noqa: E402
     ArtifactBundle,
@@ -42,6 +43,13 @@ from wissai.model_loader import (  # noqa: E402
 from wissai.predictors import DemoPredictor  # noqa: E402
 from wissai.preprocessing import create_windows  # noqa: E402
 from wissai.realtime import ReplaySessionConfig, run_replay_session  # noqa: E402
+from wissai.teaching import (  # noqa: E402
+    confidence_threshold_tradeoff_table,
+    explain_metric,
+    get_teaching_lessons,
+    learning_path,
+    split_strategy_comparison,
+)
 
 SAMPLE_CSV_PATH = PROJECT_ROOT / "Data" / "sample" / "sample_eeg.csv"
 IMPROVEMENT_SUMMARY_PATH = (
@@ -883,106 +891,261 @@ def _render_teaching_mode() -> None:
     st.markdown(
         """
         <p class="section-note">
-        This section turns the public synthetic CSV into a compact walkthrough of the platform
-        foundation: schema validation, fixed-size windows, training readiness, and replay-mode
-        runtime concepts. It does not use private EEG recordings or bundled model binaries.
+        Teaching Mode v2 is a structured ML and brain-analytics classroom view. It uses the public
+        synthetic CSV to teach EEG file structure, validation, windowing, features, leakage-aware
+        evaluation, replay-mode simulation, and responsible reporting. It does not use private EEG
+        recordings or bundled model binaries.
         </p>
         """,
         unsafe_allow_html=True,
     )
 
-    st.markdown("**Pipeline view**")
-    st.code(
-        "CSV rows -> schema validation -> channel selection -> 40x4 windows -> "
-        "offline inference, baseline training, or replay-mode simulation",
-        language="text",
+    lessons = {lesson["lesson_id"]: lesson for lesson in get_teaching_lessons()}
+    teaching_tabs = st.tabs(
+        [
+            "Learning Path",
+            "Synthetic Lab",
+            "Leakage & Metrics",
+            "Confidence & Replay",
+            "Student Exercises",
+            "Lecturer Notes",
+        ]
     )
 
-    concept_cols = st.columns(4)
-    concepts = [
-        (
-            "EEG columns",
-            "Timestamp orders samples; TP9, AF7, AF8, and TP10 are the required channel values.",
-        ),
-        (
-            "Validation",
-            "The validator checks required columns, empty files, numeric channels, "
-            "and missing data.",
-        ),
-        (
-            "Windowing",
-            f"Rows are sliced into {DEFAULT_WINDOW_SIZE}x{len(EEG_CHANNELS)} windows with "
-            f"a default step of {DEFAULT_STEP}.",
-        ),
-        (
-            "Public data",
-            "The shipped CSV is synthetic and supports education, tests, and UI checks only.",
-        ),
-    ]
-    for column, (title, body) in zip(concept_cols, concepts, strict=True):
-        with column:
-            _card(title, body, "Teaching", "info")
+    with teaching_tabs[0]:
+        st.markdown("**Recommended class sequence**")
+        path = learning_path()
+        for row_start in range(0, len(path), 4):
+            columns = st.columns(4)
+            for column, step in zip(columns, path[row_start : row_start + 4], strict=False):
+                with column:
+                    _card(
+                        str(step["title"]),
+                        str(step["activity"]),
+                        f"Step {step['order']}",
+                        "info",
+                    )
 
-    st.divider()
-    st.markdown("**Workflow differences**")
-    st.dataframe(
-        pd.DataFrame(
+        st.markdown("**Lesson index**")
+        lesson_frame = pd.DataFrame(
             [
                 {
-                    "workflow": "Offline inference",
-                    "purpose": "Validate/upload CSV files and predict with approved "
-                    "local artefacts.",
-                    "implemented": "Yes, when local model artefacts exist",
-                },
-                {
-                    "workflow": "Training pipeline",
-                    "purpose": "Build reproducible datasets, windows, splits, metrics, "
-                    "and reports.",
-                    "implemented": "Foundation added for synthetic/local CSVs",
-                },
-                {
-                    "workflow": "Replay-mode runtime",
-                    "purpose": "Exercise stream and buffer logic by replaying CSV rows in order.",
-                    "implemented": "Simulation scaffold, no hardware dependency",
-                },
-                {
-                    "workflow": "Real hardware streaming",
-                    "purpose": "Read from an EEG device with latency and connection handling.",
-                    "implemented": "No",
-                },
+                    "lesson": lesson["title"],
+                    "objective": lesson["objective"],
+                    "student prompt": lesson["student_prompt"],
+                }
+                for lesson in lessons.values()
             ]
-        ),
-        hide_index=True,
-        use_container_width=True,
-    )
+        )
+        st.dataframe(lesson_frame, hide_index=True, use_container_width=True)
 
-    st.info(
-        "Private/raw EEG is not shipped because physiological recordings can carry consent, "
-        "provenance, licensing, and privacy obligations. Full training requires approved data, "
-        "documented splits, preprocessing parity, calibration checks, and governed artefact "
-        "release."
-    )
+    with teaching_tabs[1]:
+        st.markdown("**Interactive synthetic sample lab**")
+        st.caption(
+            "The sample CSV is synthetic. It is suitable for schema, windowing, plotting, and "
+            "replay workflow teaching, not performance claims."
+        )
+        sample_df = _load_sample_dataframe()
+        is_valid, errors = validate_eeg_dataframe(sample_df)
+        windows = create_windows(sample_df, window_size=DEFAULT_WINDOW_SIZE, step=DEFAULT_STEP)
 
-    st.divider()
-    st.markdown("**Synthetic sample walkthrough**")
-    sample_df = _load_sample_dataframe()
-    is_valid, errors = validate_eeg_dataframe(sample_df)
-    st.dataframe(sample_df.head(8), use_container_width=True)
+        lab_metrics = st.columns(5)
+        lab_metrics[0].metric("Rows", len(sample_df))
+        lab_metrics[1].metric("Columns", len(sample_df.columns))
+        lab_metrics[2].metric("Required columns", len(EXPECTED_EEG_COLUMNS))
+        lab_metrics[3].metric("Schema", "Valid" if is_valid else "Invalid")
+        lab_metrics[4].metric("Windows", len(windows))
 
-    metrics = st.columns(4)
-    metrics[0].metric("Rows", len(sample_df))
-    metrics[1].metric("Columns", len(sample_df.columns))
-    metrics[2].metric("Schema", "Valid" if is_valid else "Invalid")
-    windows = create_windows(sample_df, window_size=DEFAULT_WINDOW_SIZE, step=DEFAULT_STEP)
-    metrics[3].metric("Windows", len(windows))
+        left, right = st.columns([1.2, 1])
+        with left:
+            st.markdown("**First rows**")
+            st.dataframe(sample_df.head(8), use_container_width=True)
+        with right:
+            st.markdown("**Required schema**")
+            st.dataframe(
+                pd.DataFrame(
+                    {
+                        "column": EXPECTED_EEG_COLUMNS,
+                        "role": [
+                            "sample order",
+                            "EEG channel",
+                            "EEG channel",
+                            "EEG channel",
+                            "EEG channel",
+                        ],
+                    }
+                ),
+                hide_index=True,
+                use_container_width=True,
+            )
+            if errors:
+                for error in errors:
+                    st.error(error)
+            else:
+                st.success("Validation passed for the public synthetic sample.")
 
-    if errors:
-        for error in errors:
-            st.error(error)
-    else:
-        st.success("The synthetic sample matches the expected public schema.")
+        feature_set = st.selectbox(
+            "Feature set",
+            ["channel_stats_28", "extended_stats", "flattened_window"],
+            help="This changes only the teaching feature vector, not any public performance claim.",
+        )
+        feature_matrix = extract_features_for_windows(windows, feature_set=feature_set)
+        feature_cols = st.columns(3)
+        feature_cols[0].metric("Window tensor", str(tuple(windows.shape)))
+        feature_cols[1].metric("Selected feature set", feature_set)
+        feature_cols[2].metric("Feature matrix", str(tuple(feature_matrix.shape)))
 
-    st.line_chart(sample_df.loc[:, EEG_CHANNELS])
+        st.markdown("**Channel traces**")
+        st.line_chart(sample_df.loc[:, EEG_CHANNELS])
+
+    with teaching_tabs[2]:
+        st.markdown("**Leakage lesson**")
+        st.info(
+            "A random window-level split can place related or overlapping windows from the same "
+            "recording in both train and test sets. For EEG, this can preserve session-specific "
+            "noise, device placement, subject state, and adjacent signal structure across "
+            "the split."
+        )
+        st.dataframe(
+            pd.DataFrame(split_strategy_comparison()),
+            hide_index=True,
+            use_container_width=True,
+        )
+
+        st.markdown("**Metrics lesson**")
+        metric_columns = st.columns(3)
+        metric_cards = [
+            ("Accuracy", explain_metric("accuracy"), "Metric"),
+            ("Macro F1", explain_metric("macro_f1"), "Primary"),
+            ("Weighted F1", explain_metric("weighted_f1"), "Context"),
+        ]
+        for column, (title, body, chip) in zip(metric_columns, metric_cards, strict=True):
+            with column:
+                _card(title, body, chip, "info")
+
+        with st.expander("Precision, recall, confidence, and coverage"):
+            st.markdown(f"- **Precision:** {explain_metric('precision')}")
+            st.markdown(f"- **Recall:** {explain_metric('recall')}")
+            st.markdown(f"- **Confidence:** {explain_metric('confidence')}")
+            st.markdown(f"- **Coverage:** {explain_metric('coverage')}")
+
+        st.warning(
+            "Macro F1 is preferred as a headline teaching metric for multi-command EEG because "
+            "each command receives equal weight. Small datasets can still produce unstable "
+            "metrics, even under leakage-aware recording-level folds."
+        )
+
+    with teaching_tabs[3]:
+        st.markdown("**Confidence threshold lesson**")
+        threshold_df = pd.DataFrame(confidence_threshold_tradeoff_table())
+        st.dataframe(threshold_df, hide_index=True, use_container_width=True)
+        st.caption(
+            "These are private aggregate replay findings. They are not public live model "
+            "predictions and do not prove deployment readiness."
+        )
+
+        chart_df = threshold_df.set_index("threshold")[["coverage", "accepted_accuracy"]]
+        st.line_chart(chart_df)
+        st.info(
+            "Accepted accuracy can rise as coverage falls because the system rejects more "
+            "low-confidence predictions. Rejection is a risk-control tool, not a guarantee that "
+            "accepted predictions are correct."
+        )
+
+        st.markdown("**Replay-mode pipeline**")
+        st.code(
+            "CSV stream -> window buffer -> feature extraction -> predictor -> "
+            "threshold policy -> event log -> future hardware adapter",
+            language="text",
+        )
+        replay_cols = st.columns(3)
+        replay_cards = [
+            (
+                "Stream and buffer",
+                "Rows are replayed in order and converted into fixed-size windows.",
+            ),
+            (
+                "Predictor interface",
+                "A demo predictor or approved future model consumes the selected feature set.",
+            ),
+            (
+                "Event log",
+                "Session events record metadata, confidence, and accepted/rejected status "
+                "without raw rows.",
+            ),
+        ]
+        for column, (title, body) in zip(replay_cols, replay_cards, strict=True):
+            with column:
+                _card(title, body, "Replay", "info")
+
+        st.warning(
+            "Real hardware streaming is future work. It needs a device adapter, timing and "
+            "latency checks, signal-quality monitoring, calibration, and explicit safety "
+            "boundaries."
+        )
+
+    with teaching_tabs[4]:
+        st.markdown("**Student exercises**")
+        exercises = [
+            "Identify the required EEG columns in the synthetic CSV and explain why each "
+            "is needed.",
+            "Explain why a random window-level split is risky for overlapping EEG windows.",
+            "Choose a confidence threshold from the aggregate table and justify the "
+            "coverage tradeoff.",
+            "Explain why the exploratory 0.73 macro F1 result was not promoted as the "
+            "main baseline.",
+            "Design a better data collection protocol for a future 10-command EEG study.",
+        ]
+        for index, exercise in enumerate(exercises, start=1):
+            with st.expander(f"Exercise {index}", expanded=index == 1):
+                st.write(exercise)
+
+        st.markdown("**Short reflection prompts**")
+        st.markdown(
+            "- What evidence would you require before promoting a model result?\n"
+            "- Which labels might need targeted data collection and why?\n"
+            "- What privacy obligations apply to physiological recordings?"
+        )
+
+    with teaching_tabs[5]:
+        st.markdown("**Lecturer prompts**")
+        lecturer_prompts = [
+            (
+                "Data leakage",
+                lessons["leakage_aware_evaluation"]["lecturer_note"],
+                "Ask students to compare a high random-split metric with a lower grouped-CV "
+                "metric.",
+            ),
+            (
+                "Reproducibility",
+                lessons["reproducibility_governance"]["lecturer_note"],
+                "Discuss seeds, locked folds, feature order, checksums, and model-card evidence.",
+            ),
+            (
+                "Physiological privacy",
+                "Raw EEG is not shipped because consent, provenance, and release scope matter.",
+                "Have students list what must be reviewed before public release.",
+            ),
+            (
+                "More recordings",
+                "Small EEG datasets can produce fold-sensitive metrics and weak per-label "
+                "estimates.",
+                "Discuss why more recordings, sessions, and subjects improve claims.",
+            ),
+        ]
+        for title, note, prompt in lecturer_prompts:
+            with st.expander(title, expanded=title == "Data leakage"):
+                st.markdown(f"**Teaching note:** {note}")
+                st.markdown(f"**Discussion prompt:** {prompt}")
+
+        st.markdown("**Suggested document handoff**")
+        st.markdown(
+            "- Lecturer guide: `docs/teaching_mode.md`\n"
+            "- Student lab: `docs/teaching_lab.md`\n"
+            "- Replay architecture: `docs/replay_inference.md`\n"
+            "- Private reproducibility note: "
+            "`docs/experiments/private_10_command_reproducibility_note.md`"
+        )
 
 
 def _render_limitations_and_roadmap() -> None:
