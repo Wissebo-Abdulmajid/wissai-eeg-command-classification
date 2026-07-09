@@ -123,13 +123,33 @@ of failing with an unexplained traceback.
 The public dashboard still supports CSV validation and window creation with the bundled synthetic
 sample even when local model binaries are absent.
 
+## Public Classroom Demo Deployment
+
+WissAI is deployment-ready for a public Streamlit Community Cloud classroom demo; hosted URL to be
+added after Streamlit Cloud verification.
+
+The public deployment uses only the bundled synthetic sample data, Teaching Mode, replay-mode
+simulation, and `DemoPredictor`. It does not require private EEG data, private model binaries,
+notebooks, TensorFlow, or local Windows paths.
+
+Local run command:
+
+```bash
+python -m streamlit run app/streamlit_app.py
+```
+
+Deployment details and verification steps are in [docs/deployment.md](docs/deployment.md).
+Screenshots should be added only after hosted deployment verification and must not show private
+data, local paths, or unreviewed model outputs.
+
 ## Run Tests And Checks
 
 ```bash
-python -m compileall src app tests
-python -m ruff check src app tests
-python -m ruff format --check src app tests
+python -m compileall src app tests scripts
+python -m ruff check src app tests scripts
+python -m ruff format --check src app tests scripts
 python -m pytest -q
+python scripts/smoke_deployment.py
 ```
 
 For parity with CI after the platform scaffold, include scripts:
@@ -277,7 +297,8 @@ Important limitations are documented in [docs/limitations.md](docs/limitations.m
   parity, calibration checks, and experiment tracking.
 - Add model registry metadata, checksums, and promotion criteria.
 - Produce a formal evaluation report.
-- Add public demo deployment instructions and artefact hosting.
+- Verify and publish the Streamlit Community Cloud classroom demo URL.
+- Add artefact hosting only after public-safe model release approval.
 - Add deployment hardening, monitoring, and operational runbooks.
 - Extend replay-mode runtime toward real hardware ingestion only after offline and simulation
   workflows are validated.

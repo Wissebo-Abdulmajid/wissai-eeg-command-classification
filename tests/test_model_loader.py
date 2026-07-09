@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+import builtins
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-from wissai.model_loader import ArtifactError, find_default_artifacts, load_labels
+from wissai.model_loader import ArtifactError, find_default_artifacts, load_keras_model, load_labels
 
 
 def _touch(path: Path) -> None:
@@ -58,3 +59,22 @@ def test_duplicate_artifacts_return_warnings(tmp_path: Path) -> None:
 def test_missing_model_artifacts_report_clear_error(tmp_path: Path) -> None:
     with pytest.raises(ArtifactError, match="No best_cnn_lstm_model.keras"):
         find_default_artifacts(search_dirs=(tmp_path,))
+
+
+def test_load_keras_model_reports_missing_tensorflow(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    model_path = tmp_path / "best_cnn_lstm_model.keras"
+    _touch(model_path)
+    real_import = builtins.__import__
+
+    def block_tensorflow(name: str, *args: object, **kwargs: object) -> object:
+        if name == "tensorflow" or name.startswith("tensorflow."):
+            raise ImportError("No module named 'tensorflow'")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", block_tensorflow)
+
+    with pytest.raises(ArtifactError, match="Install optional Keras support"):
+        load_keras_model(model_path)

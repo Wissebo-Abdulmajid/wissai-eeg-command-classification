@@ -35,3 +35,6 @@ jobs:
 
       - name: Test
         run: python -m pytest -q
+
+      - name: Deployment smoke check
+        run: python scripts/smoke_deployment.py

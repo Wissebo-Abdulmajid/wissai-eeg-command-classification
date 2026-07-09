@@ -10,7 +10,6 @@ from typing import Any
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import seaborn as sns
 import streamlit as st
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -844,9 +843,23 @@ def _render_evaluation(
     left, right = st.columns([1, 1])
     with left:
         fig, ax = plt.subplots(figsize=(6, 4))
-        sns.heatmap(cm_df, annot=True, fmt="d", cmap="Blues", ax=ax)
+        image = ax.imshow(cm_df.to_numpy(), cmap="Blues")
+        ax.set_xticks(np.arange(len(labels)), labels=labels, rotation=45, ha="right")
+        ax.set_yticks(np.arange(len(labels)), labels=labels)
+        for row_index in range(cm_df.shape[0]):
+            for column_index in range(cm_df.shape[1]):
+                ax.text(
+                    column_index,
+                    row_index,
+                    str(int(cm_df.iloc[row_index, column_index])),
+                    ha="center",
+                    va="center",
+                    color="#0f172a",
+                )
         ax.set_xlabel("Predicted")
         ax.set_ylabel("Actual")
+        fig.colorbar(image, ax=ax, fraction=0.046, pad=0.04)
+        fig.tight_layout()
         st.pyplot(fig)
     with right:
         st.dataframe(report_df.style.format(precision=3), use_container_width=True)

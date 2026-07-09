@@ -122,7 +122,10 @@ def load_keras_model(path: Path | str) -> Any:
     try:
         from tensorflow.keras.models import load_model
     except ImportError as exc:
-        raise ArtifactError("TensorFlow is required to load the Keras model.") from exc
+        raise ArtifactError(
+            "TensorFlow is not installed. Install optional Keras support with "
+            '`python -m pip install ".[keras]"` before loading local .keras model artefacts.'
+        ) from exc
 
     return load_model(model_path)
 
