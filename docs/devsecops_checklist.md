@@ -55,7 +55,7 @@ This checklist is a release gate, not a claim that every control is complete.
 - [ ] `python -m pytest -q`
 - [ ] `python scripts/smoke_deployment.py`
 - [ ] `python scripts/smoke_backend.py`
+- [ ] `python scripts/validate_k8s_manifests.py`
 - [ ] `docker build -t wissai-platform:ci .`
 - [ ] `git diff --check`
 - [ ] Privacy and artefact scan repeated immediately before release.
-

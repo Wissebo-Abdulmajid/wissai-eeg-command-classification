@@ -2,13 +2,15 @@
 
 M11B should build a polished Next.js/React frontend on top of the FastAPI
 contract. This batch intentionally does not create a rushed frontend scaffold.
+The product frame is WissAI Platform: Classroom Studio, Research Workbench, BCI
+Runtime Layer, and Device/IoT Command Interface.
 
 ## UI Principles
 
 - Premium, responsive, calm, and credible.
 - Product-like interface, not a notebook or single demo page.
-- Clear separation between public classroom mode, private research mode, and
-  future live BCI mode.
+- Clear separation between Classroom Studio, Research Workbench, BCI Runtime
+  Layer, and future Device/IoT Command Interface boundaries.
 - Evidence-bounded language with visible limitations.
 - No medical, clinical, assistive, emergency, live hardware, or production
   reliability claims.
@@ -16,20 +18,25 @@ contract. This batch intentionally does not create a rushed frontend scaffold.
 ## Information Architecture
 
 - Home: platform overview, current modes, service status, and responsible scope.
-- Teaching Lab: lessons, synthetic CSV lab, schema validation, and windowing.
-- Replay Session: replay configuration, event table, confidence threshold, and
-  public-safe session summary.
-- Research Results: aggregate private summaries and reproducibility notes.
+- Classroom Studio: lessons, synthetic CSV lab, schema validation, leakage
+  teaching, metrics, and windowing.
+- Research Workbench: aggregate private summaries, grouped-CV explanations,
+  model registry planning, and reproducibility notes.
+- BCI Runtime Layer: replay configuration, event table, confidence threshold,
+  acceptance/rejection policy, and public-safe session summary.
+- Device/IoT Command Interface: future dry-run plugin view for accepted command
+  events, allowlists, adapter status, and safety controls.
 - API/Docs: endpoint explorer, request examples, and response contracts.
-- Governance: data boundary, artefact policy, release checklist, and security
-  posture.
+- Governance: data boundary, artefact policy, security boundaries, release
+  checklist, and deployment posture.
 
 ## Component System
 
 - Hero sections for product identity and current mode.
 - Cards for service status, platform modes, and repeated lesson items.
-- Status badges for public classroom, private planned, future live, demo
-  predictor, and no private artefacts.
+- Status badges for Classroom Studio, private research planned, replay runtime,
+  future live adapters, dry-run device interface, demo predictor, and no private
+  artefacts.
 - Metrics for row counts, window counts, accepted predictions, and confidence.
 - Pipeline visualisation for CSV stream, buffer, features, predictor, threshold,
   and event log.
@@ -59,9 +66,12 @@ Public classroom mode should remain anonymous and demo-only. Private research
 mode should require authentication, authorisation, audit logging, approved model
 registry access, and institutional deployment controls.
 
+Future live BCI and Device/IoT views should require explicit safety boundaries,
+accepted-command policy, dry-run defaults, manual override, and audit logging
+before any real adapter is enabled.
+
 ## M11B Milestone
 
 M11B should deliver the Next.js app shell, design system, API client, core pages,
 responsive QA, and deployment wiring without adding private data or model
 artefacts.
-

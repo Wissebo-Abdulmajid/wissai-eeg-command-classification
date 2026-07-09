@@ -1,9 +1,20 @@
 # Production Architecture Foundation
 
-WissAI is moving from a single teaching dashboard toward a containerised ML/BCI
-platform. The current public production target is a FastAPI backend exposing the
-existing `src/wissai` ML core, with Streamlit retained for classroom and research
-teaching.
+WissAI is moving from a single teaching dashboard toward a containerised
+command-intelligence platform. The current public deployment target is a FastAPI
+backend exposing the existing `src/wissai` ML core, with Streamlit retained for
+classroom teaching and research inspection.
+
+The platform should be framed as four coordinated surfaces:
+
+- Classroom Studio: teaching EEG, ML, brain analytics, leakage, metrics, and
+  replay simulation.
+- Research Workbench: private experiments, grouped-CV evaluation, model registry
+  planning, and reproducibility controls.
+- BCI Runtime Layer: replay-mode command decoding now, with future live EEG
+  adapters behind a separate safety and validation design.
+- Device/IoT Command Interface: future accepted-command plugin layer for
+  simulation first and tightly controlled device adapters later.
 
 ## Target System
 
@@ -24,6 +35,7 @@ src/wissai ML core
         +--> synthetic public sample data
         +--> future private model registry
         +--> future live device adapter
+        +--> future accepted-command device plugins
 ```
 
 ## Current Services
@@ -58,6 +70,9 @@ rows from replay responses. It does not load private artefacts in public mode.
 
 - Local Docker and `docker compose` for development and review.
 - Cloud Run for a simple container-hosted API once release gates pass.
+- Kubernetes manifests under `deploy/k8s/` as optional deployment scaffolding,
+  not a requirement for the public classroom release and not a reliability
+  claim.
 - Institutional container hosting for private deployments that need controlled
   model artefacts or approved private data.
 
@@ -69,9 +84,12 @@ are the first controls. Authentication, authorisation, audit logging, rate
 limits, private model registry access, and network policy remain future work for
 private deployments.
 
+Device-control integrations must remain behind an accepted-command policy,
+allowlisted adapters, dry-run defaults, safety interlocks, manual override, and
+audit logging. The public platform does not perform real device actuation.
+
 ## Observability Gaps
 
 The foundation does not yet include structured request logs, metrics, tracing,
 uptime checks, latency SLOs, alerting, or incident runbooks. These should be
 added before any production reliability claim.
-

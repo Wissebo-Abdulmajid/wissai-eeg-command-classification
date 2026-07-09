@@ -1,0 +1,22 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: wissai-api-example
+  namespace: wissai
+  labels:
+    app.kubernetes.io/name: wissai-api
+    app.kubernetes.io/part-of: wissai-platform
+  annotations:
+    kubernetes.io/ingress.class: example-provider
+spec:
+  rules:
+    - host: wissai.example.edu
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: wissai-api
+                port:
+                  name: http

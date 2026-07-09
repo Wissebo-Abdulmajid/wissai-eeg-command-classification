@@ -1,9 +1,9 @@
 # Deployment Guide
 
-WissAI now has two public deployment surfaces: a FastAPI backend as the container-ready platform
-foundation and a Streamlit classroom dashboard for teaching and research inspection. The hosted
-Streamlit app remains useful for students and lecturers, but it is not the final production
-architecture.
+WissAI has two public deployment surfaces today: a FastAPI backend as the
+container-ready platform foundation and a Streamlit classroom dashboard for
+teaching and research inspection. The hosted Streamlit app remains useful for
+students and lecturers, but it is not the final production architecture.
 
 This deployment is educational. It is not a medical, clinical, assistive, emergency, live hardware,
 or production reliability claim.
@@ -31,6 +31,50 @@ The API service is the serious deployment foundation for:
 - structured teaching lesson metadata;
 - container hosting on Cloud Run or an institutional platform.
 
+## Deployment Tiers
+
+### 1. Local Developer Mode
+
+Use this mode for day-to-day development, tests, and public-safe API or
+Streamlit review. It runs locally from source and uses the bundled synthetic
+sample only.
+
+### 2. Public Classroom Container Mode
+
+Use Docker or `docker compose` to run the public FastAPI backend, with the
+optional Streamlit teaching profile when needed. This is the default container
+path for classroom review and CI image build checks.
+
+### 3. Managed Container Deployment
+
+Cloud Run or an institutional container host can run the public API image
+without requiring Kubernetes. This is the preferred simple hosted target for the
+public classroom release once normal release gates pass.
+
+### 4. Kubernetes Deployment Blueprint
+
+`deploy/k8s/` contains Kubernetes scaffolding for teams that need a cluster
+deployment reference. These manifests are a blueprint only. They are not
+required for the public classroom release and are not proof of production
+reliability.
+
+The blueprint includes a namespace, non-secret ConfigMap, FastAPI Deployment,
+ClusterIP Service, provider-specific Ingress placeholder, and optional HPA
+example. It intentionally does not mount private data, private models, raw EEG,
+or secrets.
+
+### 5. Private Research Deployment Later
+
+Private research deployment may include approved private EEG data or model
+artefacts only after separate approval, provenance review, security design, and
+institutional controls. This public repository does not include those artefacts.
+
+### 6. Future Live BCI Deployment Later
+
+Future live BCI or device-adapter deployment requires a separate safety,
+authentication, authorisation, observability, rejection-policy, and operational
+readiness design. The current public release is replay-mode and simulation only.
+
 ## Included
 
 - `app/streamlit_app.py` as the Streamlit entrypoint.
@@ -44,6 +88,8 @@ The API service is the serious deployment foundation for:
 - `backend/` as the FastAPI API package.
 - `scripts/smoke_backend.py` for API smoke checks.
 - `Dockerfile`, `docker-compose.yml`, and `.dockerignore` for container builds.
+- `deploy/k8s/` as optional Kubernetes deployment scaffolding for the public API.
+- `scripts/validate_k8s_manifests.py` for Kubernetes manifest validation without a cluster.
 
 ## Intentionally Excluded
 
@@ -89,6 +135,12 @@ docker compose up wissai-api
 ```
 
 The API listens on `http://localhost:8080`.
+
+Validate the Kubernetes blueprint without connecting to a cluster:
+
+```bash
+python scripts/validate_k8s_manifests.py
+```
 
 Run the optional Streamlit teaching interface:
 
@@ -186,6 +238,15 @@ Docker and Cloud Run:
 - Build images in CI as a readiness gate; do not push or deploy automatically until a release
   process is approved.
 - Cloud Run or institutional container hosting are the preferred serious platform targets.
+
+Kubernetes:
+
+- Treat `deploy/k8s/` as provider-neutral scaffolding, not a deploy-and-forget release process.
+- Replace the example image, host, ingress class, TLS settings, and registry policy for a real
+  cluster.
+- Add authentication, authorisation, rate limiting, audit logging, network policy, monitoring,
+  alerts, and secrets management before any private or multi-user reliability claim.
+- Do not add private data or model mounts to the public blueprint.
 
 Institutional/private deployment:
 

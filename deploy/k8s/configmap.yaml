@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: wissai-api-config
+  namespace: wissai
+  labels:
+    app.kubernetes.io/name: wissai-api
+    app.kubernetes.io/part-of: wissai-platform
+data:
+  APP_ENV: production
+  WISSAI_MODE: public_classroom
+  LOG_LEVEL: INFO
