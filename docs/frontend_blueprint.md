@@ -1,8 +1,8 @@
-# M11B Frontend Blueprint
+# Frontend Blueprint
 
-M11B adds a polished Next.js/React frontend on top of the FastAPI contract. The
-product frame is WissAI Platform: Classroom Studio, Research Workbench, BCI
-Runtime Layer, and Device/IoT Command Interface.
+WissAI provides a polished Next.js/React frontend on top of the FastAPI
+contract. The product frame is WissAI Platform: Classroom Studio, Research
+Workbench, BCI Runtime Layer, and Device/IoT Command Interface.
 
 The implementation lives in `frontend/` and uses the Next.js App Router,
 TypeScript, a small FastAPI proxy route, and reusable product components for
@@ -72,11 +72,12 @@ FastAPI backend.
 
 GitHub Actions validates the frontend as a separate Node.js 20 job. The required
 gates are deterministic install with `npm ci`, `npm run lint`, `npm run
-typecheck`, `npm run build`, and `npm audit --audit-level=high`.
+typecheck`, `npm run build`, `npm audit --audit-level=high`, and
+`docker build -f frontend/Dockerfile -t wissai-frontend:ci frontend`.
 
-The workflow does not deploy the frontend. The FastAPI backend remains the
-source of public-safe runtime data, and the Next.js frontend remains an M11B
-foundation until M11C deployment packaging is added.
+The workflow does not deploy the frontend automatically. The FastAPI backend
+remains the source of public-safe runtime data, and the Next.js frontend is now
+packaged for Docker Compose, managed containers, and Kubernetes blueprints.
 
 ## Accessibility And Responsive Behaviour
 
@@ -100,11 +101,18 @@ Future live BCI and Device/IoT views should require explicit safety boundaries,
 accepted-command policy, dry-run defaults, manual override, and audit logging
 before any real adapter is enabled.
 
-## M11B Milestone
+## Deployment Packaging
 
-M11B delivers the Next.js app shell, design system, API client, core pages, and
-responsive UI foundation without adding private data or model artefacts.
+The frontend deployment foundation includes:
 
-Docker and Kubernetes wiring remains an M11C deployment task so the Node build,
-runtime image, environment variables, and ingress/service boundaries can be
-reviewed as a deployment change rather than hidden inside the UI milestone.
+- `frontend/Dockerfile`: Node 20 multi-stage standalone Next.js image.
+- `frontend/.dockerignore`: excludes host dependencies, build output, local
+  environment files, coverage, and caches.
+- `docker-compose.yml`: `wissai-frontend` on port `3000`, wired to
+  `wissai-api` with `WISSAI_API_BASE_URL=http://wissai-api:8080`.
+- `deploy/k8s/deployment-frontend.yaml` and `service-frontend.yaml`: frontend
+  Kubernetes blueprint with probes, non-root settings, resource constraints,
+  and in-cluster backend URL wiring.
+
+No private data, model binaries, notebooks, or secrets are required by the
+frontend package.

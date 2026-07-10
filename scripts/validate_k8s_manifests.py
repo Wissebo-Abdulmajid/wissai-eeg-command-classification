@@ -9,12 +9,16 @@ import yaml
 
 EXPECTED_NAMESPACE = "wissai"
 EXPECTED_API_PORT = 8080
+EXPECTED_FRONTEND_PORT = 3000
+EXPECTED_FRONTEND_API_BASE_URL = "http://wissai-api.wissai.svc.cluster.local:8080"
 MANIFEST_DIR = Path("deploy") / "k8s"
 REQUIRED_FILES = {
     "namespace.yaml",
     "configmap.yaml",
     "deployment-api.yaml",
+    "deployment-frontend.yaml",
     "service-api.yaml",
+    "service-frontend.yaml",
     "ingress-example.yaml",
     "hpa-example.yaml",
 }
@@ -82,6 +86,11 @@ def _validate_no_forbidden_objects(documents: list[dict[str, Any]]) -> list[str]
         for value in _walk_values(document):
             if isinstance(value, dict) and "hostPath" in value:
                 errors.append(f"hostPath volumes are not allowed: {kind}/{name}")
+            if isinstance(value, dict) and any(
+                secret_key in value
+                for secret_key in ("secretRef", "secretKeyRef", "imagePullSecrets")
+            ):
+                errors.append(f"Secret references are not allowed: {kind}/{name}")
             if isinstance(value, str):
                 normalized = value.replace("\\", "/")
                 if any(
@@ -133,43 +142,121 @@ def _validate_configmap(documents: list[dict[str, Any]]) -> list[str]:
     return errors
 
 
-def _validate_deployment(documents: list[dict[str, Any]]) -> list[str]:
+def _find_container(deployment: dict[str, Any], container_name: str) -> dict[str, Any] | None:
+    pod_spec = deployment.get("spec", {}).get("template", {}).get("spec", {})
+    containers = pod_spec.get("containers", [])
+    return next(
+        (container for container in containers if container.get("name") == container_name),
+        None,
+    )
+
+
+def _validate_container_port(
+    deployment_name: str, container: dict[str, Any], expected_port: int
+) -> list[str]:
+    ports = container.get("ports", [])
+    if any(port.get("containerPort") == expected_port for port in ports):
+        return []
+    return [f"Deployment/{deployment_name} must expose containerPort {expected_port}"]
+
+
+def _validate_probe(
+    deployment_name: str, container: dict[str, Any], probe_name: str, expected_path: str
+) -> list[str]:
+    probe = container.get(probe_name, {})
+    actual_path = probe.get("httpGet", {}).get("path")
+    if actual_path == expected_path:
+        return []
+    return [f"Deployment/{deployment_name} must define {probe_name} httpGet path {expected_path}"]
+
+
+def _validate_deployment_security(
+    deployment_name: str, deployment: dict[str, Any], container: dict[str, Any]
+) -> list[str]:
+    errors: list[str] = []
+    pod_spec = deployment.get("spec", {}).get("template", {}).get("spec", {})
+    security_context = container.get("securityContext", {})
+    if security_context.get("allowPrivilegeEscalation") is not False:
+        errors.append(f"Deployment/{deployment_name} container must disable privilege escalation")
+
+    pod_security_context = pod_spec.get("securityContext", {})
+    if pod_security_context.get("runAsNonRoot") is not True:
+        errors.append(f"Deployment/{deployment_name} pod must set runAsNonRoot: true")
+    return errors
+
+
+def _validate_resources(deployment_name: str, container: dict[str, Any]) -> list[str]:
+    resources = container.get("resources", {})
+    if resources.get("requests") and resources.get("limits"):
+        return []
+    return [f"Deployment/{deployment_name} container must define resource requests and limits"]
+
+
+def _validate_service_port(
+    documents: list[dict[str, Any]], service_name: str, expected_port: int
+) -> list[str]:
+    service = _find_named_kind(documents, "Service", service_name)
+    if service is None:
+        return [f"Service/{service_name} is required"]
+
+    ports = service.get("spec", {}).get("ports", [])
+    if not any(port.get("port") == expected_port for port in ports):
+        return [f"Service/{service_name} must expose service port {expected_port}"]
+    if not any(port.get("targetPort") == "http" for port in ports):
+        return [f"Service/{service_name} must target the named container port http"]
+    return []
+
+
+def _env_value(container: dict[str, Any], name: str) -> str | None:
+    env = container.get("env", [])
+    for entry in env:
+        if entry.get("name") == name:
+            return entry.get("value")
+    return None
+
+
+def _validate_api_deployment(documents: list[dict[str, Any]]) -> list[str]:
     errors: list[str] = []
     deployment = _find_named_kind(documents, "Deployment", "wissai-api")
     if deployment is None:
         return ["Deployment/wissai-api is required"]
 
-    pod_spec = deployment.get("spec", {}).get("template", {}).get("spec", {})
-    containers = pod_spec.get("containers", [])
-    api_container = next(
-        (container for container in containers if container.get("name") == "wissai-api"),
-        None,
-    )
+    api_container = _find_container(deployment, "wissai-api")
     if api_container is None:
         return ["Deployment/wissai-api must include a container named wissai-api"]
 
-    ports = api_container.get("ports", [])
-    if not any(port.get("containerPort") == EXPECTED_API_PORT for port in ports):
-        errors.append(f"Deployment/wissai-api must expose containerPort {EXPECTED_API_PORT}")
+    errors.extend(_validate_container_port("wissai-api", api_container, EXPECTED_API_PORT))
+    errors.extend(_validate_probe("wissai-api", api_container, "readinessProbe", "/ready"))
+    errors.extend(_validate_probe("wissai-api", api_container, "livenessProbe", "/health"))
+    errors.extend(_validate_deployment_security("wissai-api", deployment, api_container))
+    errors.extend(_validate_resources("wissai-api", api_container))
+    return errors
 
-    readiness_probe = api_container.get("readinessProbe", {})
-    liveness_probe = api_container.get("livenessProbe", {})
-    if readiness_probe.get("httpGet", {}).get("path") != "/ready":
-        errors.append("Deployment/wissai-api must define readinessProbe httpGet path /ready")
-    if liveness_probe.get("httpGet", {}).get("path") != "/health":
-        errors.append("Deployment/wissai-api must define livenessProbe httpGet path /health")
 
-    security_context = api_container.get("securityContext", {})
-    if security_context.get("allowPrivilegeEscalation") is not False:
-        errors.append("Deployment/wissai-api container must disable privilege escalation")
+def _validate_frontend_deployment(documents: list[dict[str, Any]]) -> list[str]:
+    errors: list[str] = []
+    deployment = _find_named_kind(documents, "Deployment", "wissai-frontend")
+    if deployment is None:
+        return ["Deployment/wissai-frontend is required"]
 
-    pod_security_context = pod_spec.get("securityContext", {})
-    if pod_security_context.get("runAsNonRoot") is not True:
-        errors.append("Deployment/wissai-api pod must set runAsNonRoot: true")
+    frontend_container = _find_container(deployment, "wissai-frontend")
+    if frontend_container is None:
+        return ["Deployment/wissai-frontend must include a container named wissai-frontend"]
 
-    resources = api_container.get("resources", {})
-    if not resources.get("requests") or not resources.get("limits"):
-        errors.append("Deployment/wissai-api container must define resource requests and limits")
+    errors.extend(
+        _validate_container_port("wissai-frontend", frontend_container, EXPECTED_FRONTEND_PORT)
+    )
+    errors.extend(_validate_probe("wissai-frontend", frontend_container, "readinessProbe", "/"))
+    errors.extend(_validate_probe("wissai-frontend", frontend_container, "livenessProbe", "/"))
+    errors.extend(_validate_deployment_security("wissai-frontend", deployment, frontend_container))
+    errors.extend(_validate_resources("wissai-frontend", frontend_container))
+
+    actual_api_base_url = _env_value(frontend_container, "WISSAI_API_BASE_URL")
+    if actual_api_base_url != EXPECTED_FRONTEND_API_BASE_URL:
+        errors.append(
+            "Deployment/wissai-frontend must set WISSAI_API_BASE_URL to "
+            f"{EXPECTED_FRONTEND_API_BASE_URL}"
+        )
 
     return errors
 
@@ -189,7 +276,10 @@ def validate_manifest_dir(manifest_dir: Path = MANIFEST_DIR) -> list[str]:
     errors.extend(_validate_no_forbidden_objects(documents))
     errors.extend(_validate_namespace(documents))
     errors.extend(_validate_configmap(documents))
-    errors.extend(_validate_deployment(documents))
+    errors.extend(_validate_service_port(documents, "wissai-api", EXPECTED_API_PORT))
+    errors.extend(_validate_service_port(documents, "wissai-frontend", EXPECTED_FRONTEND_PORT))
+    errors.extend(_validate_api_deployment(documents))
+    errors.extend(_validate_frontend_deployment(documents))
     return errors
 
 

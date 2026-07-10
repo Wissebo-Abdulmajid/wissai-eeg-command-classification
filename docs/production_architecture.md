@@ -1,9 +1,10 @@
 # Production Architecture Foundation
 
 WissAI is moving from a single teaching dashboard toward a containerised
-command-intelligence platform. The current public deployment target is a FastAPI
-backend exposing the existing `src/wissai` ML core, with Streamlit retained for
-classroom teaching and research inspection.
+command-intelligence platform. The current public deployment foundation is a
+FastAPI backend exposing the existing `src/wissai` ML core, a Next.js frontend
+for the platform interface, and Streamlit retained for classroom teaching and
+research inspection.
 
 The platform should be framed as four coordinated surfaces:
 
@@ -19,7 +20,14 @@ The platform should be framed as four coordinated surfaces:
 ## Target System
 
 ```text
-Browser / future Next.js frontend
+Browser
+        |
+        v
+Next.js frontend
+  - Classroom Studio
+  - Research Workbench
+  - Replay Session
+  - Governance and API docs
         |
         v
 FastAPI backend
@@ -41,6 +49,7 @@ src/wissai ML core
 ## Current Services
 
 - `wissai-api`: FastAPI service on port `8080`.
+- `wissai-frontend`: Next.js service on port `3000`.
 - `wissai-streamlit`: optional teaching interface on port `8501`.
 - `src/wissai`: reusable ML package shared by API, scripts, tests, and
   Streamlit.
@@ -53,12 +62,13 @@ API-first integration, governance pages, frontend state management, or a
 separate backend security layer. It remains useful as a classroom interface, but
 the serious platform path needs a backend API and a dedicated frontend.
 
-## Future Next.js Frontend
+## Frontend/API Boundary
 
-M11B should introduce a premium Next.js/React frontend that consumes the FastAPI
-contract. It should provide responsive pages for teaching labs, replay sessions,
-research summaries, governance, and API documentation without embedding backend
-logic in the browser.
+The Next.js frontend consumes the FastAPI contract through
+`/api/backend/*`, a server-side proxy configured by `WISSAI_API_BASE_URL`.
+It provides responsive pages for teaching labs, replay sessions, research
+summaries, governance, and API documentation without embedding backend logic in
+the browser.
 
 ## Backend/API Boundary
 
@@ -68,21 +78,23 @@ rows from replay responses. It does not load private artefacts in public mode.
 
 ## Deployment Targets
 
-- Local Docker and `docker compose` for development and review.
-- Cloud Run for a simple container-hosted API once release gates pass.
-- Kubernetes manifests under `deploy/k8s/` as optional deployment scaffolding,
-  not a requirement for the public classroom release and not a reliability
-  claim.
+- Local Docker and `docker compose` for development and review, with HTTP
+  smoke checks for backend, frontend, frontend proxy, and replay.
+- Managed container hosting for separate backend and frontend services once
+  release gates pass.
+- Kubernetes manifests under `deploy/k8s/`, applied to kind in CI for runtime
+  validation through port-forwarded service smoke checks.
 - Institutional container hosting for private deployments that need controlled
   model artefacts or approved private data.
 
 ## Security Boundary
 
 Public mode has no secrets and no private artefacts. Input validation, row
-limits, non-root containers, raw-data response restrictions, and CI smoke checks
-are the first controls. Authentication, authorisation, audit logging, rate
-limits, private model registry access, and network policy remain future work for
-private deployments.
+limits, non-root containers, raw-data response restrictions, frontend API
+proxying, Docker Compose runtime checks, Kubernetes kind runtime checks, and CI
+smoke checks are the first controls. Authentication,
+authorisation, audit logging, rate limits, private model registry access, and
+network policy remain future work for private deployments.
 
 Device-control integrations must remain behind an accepted-command policy,
 allowlisted adapters, dry-run defaults, safety interlocks, manual override, and
@@ -91,5 +103,6 @@ audit logging. The public platform does not perform real device actuation.
 ## Observability Gaps
 
 The foundation does not yet include structured request logs, metrics, tracing,
-uptime checks, latency SLOs, alerting, or incident runbooks. These should be
-added before any production reliability claim.
+external uptime checks, latency SLOs, alerting, or incident runbooks. Docker and
+kind runtime checks validate deployability, not production reliability. These
+controls should be added before any production reliability claim.

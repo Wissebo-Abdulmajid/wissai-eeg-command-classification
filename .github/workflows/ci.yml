@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 jobs:
-  test:
+  python-backend-quality:
     runs-on: ubuntu-latest
 
     steps:
@@ -42,13 +42,13 @@ jobs:
       - name: Backend smoke check
         run: python scripts/smoke_backend.py
 
+      - name: Platform contract smoke check
+        run: python scripts/smoke_platform_contract.py
+
       - name: Kubernetes manifest validation
         run: python scripts/validate_k8s_manifests.py
 
-      - name: Container build check
-        run: docker build -t wissai-platform:ci .
-
-  frontend:
+  frontend-quality:
     runs-on: ubuntu-latest
 
     steps:
@@ -81,3 +81,78 @@ jobs:
       - name: Frontend dependency audit
         working-directory: frontend
         run: npm audit --audit-level=high
+
+  docker-compose-runtime:
+    runs-on: ubuntu-latest
+    needs: [python-backend-quality, frontend-quality]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Docker Compose config check
+        run: docker compose config
+
+      - name: Docker Compose build
+        run: docker compose build wissai-api wissai-frontend
+
+      - name: Docker Compose up
+        run: docker compose up --build -d wissai-api wissai-frontend
+
+      - name: Docker Compose runtime smoke check
+        run: python scripts/smoke_compose_runtime.py
+
+      - name: Docker Compose status and logs
+        if: always()
+        run: |
+          docker compose ps
+          docker compose logs wissai-api --tail=100
+          docker compose logs wissai-frontend --tail=100
+
+      - name: Docker Compose down
+        if: always()
+        run: docker compose down --remove-orphans
+
+  kubernetes-kind-runtime:
+    runs-on: ubuntu-latest
+    needs: [python-backend-quality, frontend-quality]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Create kind cluster
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: wissai-runtime-smoke
+          wait: 120s
+
+      - name: Build backend image for kind
+        run: docker build -t wissai-platform:latest .
+
+      - name: Build frontend image for kind
+        run: docker build -f frontend/Dockerfile -t wissai-frontend:latest frontend
+
+      - name: Kubernetes kind runtime smoke check
+        run: python scripts/run_kind_smoke.py --cluster-name wissai-runtime-smoke --skip-build
+
+      - name: Kubernetes status and logs
+        if: always()
+        run: |
+          kubectl get all -n wissai || true
+          kubectl logs deployment/wissai-api -n wissai --tail=100 || true
+          kubectl logs deployment/wissai-frontend -n wissai --tail=100 || true
+
+      - name: Delete kind cluster
+        if: always()
+        run: kind delete cluster --name wissai-runtime-smoke

@@ -55,6 +55,8 @@ Implemented scope:
 - fixed-size sliding-window preprocessing;
 - reusable Python package under `src/wissai`;
 - Docker container foundation for the API service;
+- runtime-tested Docker Compose and Kubernetes kind deployment paths for the FastAPI backend and
+  Next.js frontend;
 - pytest, ruff, frontend lint/typecheck/build, npm audit, and GitHub Actions CI.
 
 Future scope:
@@ -63,7 +65,6 @@ Future scope:
 - documented 10-command model alignment;
 - hosted demo with documented artefact download/checksum process;
 - optional real hardware EEG stream ingestion after offline and replay workflows are stable.
-- deployment hardening for the Next.js frontend.
 
 ## Key Features
 
@@ -193,8 +194,8 @@ npm run build
 npm audit --audit-level=high
 ```
 
-These frontend checks are required GitHub Actions gates. The frontend remains a deployment
-foundation; FastAPI is still the source of public-safe runtime data.
+These frontend checks are required GitHub Actions gates. FastAPI remains the source of public-safe
+runtime data, and the frontend calls it through the Next.js proxy.
 
 ## Run The Streamlit Teaching Interface
 
@@ -211,29 +212,41 @@ sample even when local model binaries are absent.
 ## Docker
 
 ```bash
-docker build -t wissai-platform:local .
-docker compose up wissai-api
+docker build -t wissai-platform-api:local .
+docker build -f frontend/Dockerfile -t wissai-platform-frontend:local frontend
+docker compose config
+docker compose up --build -d wissai-api wissai-frontend
+python scripts/smoke_compose_runtime.py
+docker compose down
 ```
 
-The default container service runs FastAPI on `http://localhost:8080`.
+The Compose stack runs FastAPI on `http://localhost:8080` and the Next.js frontend on
+`http://localhost:3000`. The smoke script checks backend health/readiness/metadata, the frontend,
+the frontend backend proxy, and replay using the public synthetic sample without returning raw EEG
+rows.
 
 The optional Streamlit teaching service can be started with:
 
 ```bash
-docker compose --profile teaching up wissai-streamlit
+docker compose --profile teaching up --build wissai-streamlit
 ```
 
 No secrets are required for public classroom mode.
 
 ## Deployment Direction
 
-WissAI is now container-ready for an API-first public classroom backend. Streamlit remains available
-as a classroom dashboard. The Next.js frontend is the production-facing surface foundation for
-future deployment work.
+WissAI now has runtime-tested Docker Compose and Kubernetes kind paths for the integrated public
+classroom platform: FastAPI backend, Next.js frontend, and optional Streamlit teaching interface.
+Streamlit remains available as a classroom dashboard, while the Next.js frontend is the
+production-facing surface foundation.
 
 The public deployment uses only the bundled synthetic sample data, Teaching Mode, replay-mode
 simulation, and `DemoPredictor`. It does not require private EEG data, private model binaries,
 notebooks, TensorFlow, or local Windows paths.
+
+No hosted production URL is claimed in this repository. Managed container or Kubernetes deployment
+still requires platform-specific image registry, ingress/TLS, monitoring, access control, and
+release verification.
 
 Deployment details and verification steps are in [docs/deployment.md](docs/deployment.md).
 Screenshots should be added only after hosted deployment verification and must not show private
@@ -248,8 +261,13 @@ python -m ruff format --check src app backend tests scripts
 python -m pytest -q
 python scripts/smoke_deployment.py
 python scripts/smoke_backend.py
+python scripts/smoke_platform_contract.py
 python scripts/validate_k8s_manifests.py
-docker build -t wissai-platform:ci .
+python scripts/smoke_compose_runtime.py  # after docker compose up
+python scripts/run_kind_smoke.py         # requires Docker, kubectl, and kind
+docker build -t wissai-platform-api:ci .
+docker build -f frontend/Dockerfile -t wissai-platform-frontend:ci frontend
+docker compose config
 ```
 
 Frontend CI parity:
@@ -396,7 +414,8 @@ Important limitations are documented in [docs/limitations.md](docs/limitations.m
 
 - not live streaming;
 - not medical or clinical-grade;
-- Next.js deployment packaging is not yet wired into Docker/Kubernetes;
+- no hosted production URL is claimed until a deployment is actually verified;
+- Docker Compose and Kubernetes kind are runtime-tested deployment paths, not reliability evidence;
 - current demo artefact appears four-class;
 - private 10-command results are exploratory and not production-grade;
 - EEG performance can vary across subject, session, device placement, and noise;
@@ -411,7 +430,7 @@ Important limitations are documented in [docs/limitations.md](docs/limitations.m
 - Add model registry metadata, checksums, and promotion criteria.
 - Produce a formal evaluation report.
 - Verify and publish the Streamlit Community Cloud classroom demo URL.
-- Harden and deploy the M11B Next.js frontend through Docker/Kubernetes in M11C.
+- Plan managed-container deployment for separate backend and frontend services.
 - Add artefact hosting only after public-safe model release approval.
 - Add deployment hardening, monitoring, and operational runbooks.
 - Extend replay-mode runtime toward real hardware ingestion only after offline and simulation

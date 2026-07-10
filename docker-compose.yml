@@ -10,6 +10,32 @@ services:
       DEMO_MAX_WINDOWS: "25"
     ports:
       - "8080:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3).read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  wissai-frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: wissai-frontend:local
+    depends_on:
+      wissai-api:
+        condition: service_healthy
+    environment:
+      WISSAI_API_BASE_URL: http://wissai-api:8080
+      NODE_ENV: production
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
 
   wissai-streamlit:
     build: .
@@ -23,4 +49,3 @@ services:
       - "8501:8501"
     profiles:
       - teaching
-

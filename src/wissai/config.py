@@ -2,10 +2,20 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 PACKAGE_ROOT = Path(__file__).resolve().parent
-PROJECT_ROOT = PACKAGE_ROOT.parents[1]
+
+
+def _resolve_project_root() -> Path:
+    override = os.getenv("WISSAI_PROJECT_ROOT")
+    if override:
+        return Path(override).expanduser().resolve()
+    return PACKAGE_ROOT.parents[1]
+
+
+PROJECT_ROOT = _resolve_project_root()
 
 EXPECTED_EEG_COLUMNS: tuple[str, ...] = ("Timestamp", "TP9", "AF7", "AF8", "TP10")
 EEG_CHANNELS: tuple[str, ...] = ("TP9", "AF7", "AF8", "TP10")

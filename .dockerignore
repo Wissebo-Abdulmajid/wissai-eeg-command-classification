@@ -5,6 +5,11 @@ __pycache__
 **/__pycache__/
 .pytest_cache
 .ruff_cache
+frontend/node_modules
+frontend/.next
+frontend/.turbo
+frontend/coverage
+frontend/*.tsbuildinfo
 reports
 notebooks
 private_models
@@ -19,4 +24,3 @@ Outputs
 *.onnx
 Data/**/*.csv
 !Data/sample/sample_eeg.csv
-

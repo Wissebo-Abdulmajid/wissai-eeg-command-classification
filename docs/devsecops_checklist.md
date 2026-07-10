@@ -17,8 +17,12 @@ This checklist is a release gate, not a claim that every control is complete.
 - [x] Run frontend high-severity npm dependency audit in CI.
 - [ ] Run broader dependency scanning in repository security tooling.
 - [ ] Pin or constrain runtime dependencies.
-- [ ] Build container images in CI without pushing by default.
-- [ ] Run the API container as a non-root user.
+- [x] Build backend and frontend container images in CI without pushing by default.
+- [x] Run the API container as a non-root user.
+- [x] Run the frontend container as a non-root user.
+- [x] Validate Docker Compose configuration in CI.
+- [x] Run Docker Compose backend/frontend runtime smoke checks in CI.
+- [x] Apply Kubernetes manifests to kind and run service smoke checks in CI.
 - [ ] Keep TensorFlow out of the public image unless a reviewed artefact release requires it.
 - [ ] Use least-privilege service accounts for future hosted deployments.
 
@@ -56,8 +60,15 @@ This checklist is a release gate, not a claim that every control is complete.
 - [ ] `python -m pytest -q`
 - [ ] `python scripts/smoke_deployment.py`
 - [ ] `python scripts/smoke_backend.py`
+- [ ] `python scripts/smoke_platform_contract.py`
 - [ ] `python scripts/validate_k8s_manifests.py`
-- [ ] `docker build -t wissai-platform:ci .`
+- [ ] `docker build -t wissai-platform-api:ci .`
+- [ ] `docker build -f frontend/Dockerfile -t wissai-platform-frontend:ci frontend`
+- [ ] `docker compose config`
+- [ ] `docker compose up --build -d wissai-api wissai-frontend`
+- [ ] `python scripts/smoke_compose_runtime.py`
+- [ ] `docker compose down`
+- [ ] `python scripts/run_kind_smoke.py` when Docker, `kubectl`, and `kind` are available.
 - [ ] `cd frontend && npm ci`
 - [ ] `cd frontend && npm run lint`
 - [ ] `cd frontend && npm run typecheck`

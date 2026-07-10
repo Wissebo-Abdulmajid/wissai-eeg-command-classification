@@ -1,9 +1,10 @@
 # Deployment Guide
 
-WissAI has two public deployment surfaces today: a FastAPI backend as the
-container-ready platform foundation and a Streamlit classroom dashboard for
-teaching and research inspection. The hosted Streamlit app remains useful for
-students and lecturers, but it is not the final production architecture.
+WissAI has three public deployment surfaces today: a FastAPI backend, a
+Next.js frontend, and an optional Streamlit classroom dashboard for teaching
+and research inspection. The backend and frontend can be deployed together by
+local source commands, Docker Compose, Kubernetes blueprints, or managed
+container services.
 
 This deployment is educational. It is not a medical, clinical, assistive, emergency, live hardware,
 or production reliability claim.
@@ -29,7 +30,16 @@ The API service is the serious deployment foundation for:
 - window-count summaries without raw EEG rows;
 - replay simulation with `DemoPredictor` or dry-run mode;
 - structured teaching lesson metadata;
-- container hosting on Cloud Run or an institutional platform.
+- container hosting on a managed container or institutional platform.
+
+## Next.js Frontend Deployment Purpose
+
+The frontend service is the public platform interface for:
+
+- Classroom Studio, Research Workbench, replay, governance, and API docs pages;
+- server-side proxying from `/api/backend/*` to the FastAPI backend;
+- avoiding browser CORS changes by using `WISSAI_API_BASE_URL`;
+- deployment as a standalone Next.js container on port `3000`.
 
 ## Deployment Tiers
 
@@ -41,27 +51,29 @@ sample only.
 
 ### 2. Public Classroom Container Mode
 
-Use Docker or `docker compose` to run the public FastAPI backend, with the
-optional Streamlit teaching profile when needed. This is the default container
-path for classroom review and CI image build checks.
+Use Docker or `docker compose` to run the public FastAPI backend and Next.js
+frontend together, with the optional Streamlit teaching profile when needed.
+This path is runtime-tested locally and in CI with HTTP smoke checks.
 
 ### 3. Managed Container Deployment
 
-Cloud Run or an institutional container host can run the public API image
-without requiring Kubernetes. This is the preferred simple hosted target for the
-public classroom release once normal release gates pass.
+Cloud Run or an institutional container host can run separate public backend
+and frontend container services without requiring Kubernetes. The frontend
+service must set `WISSAI_API_BASE_URL` to the backend service URL. This is the
+preferred simple hosted target for the public classroom release once normal
+release gates pass.
 
 ### 4. Kubernetes Deployment Blueprint
 
 `deploy/k8s/` contains Kubernetes scaffolding for teams that need a cluster
-deployment reference. These manifests are a blueprint only. They are not
-required for the public classroom release and are not proof of production
+deployment reference. The manifests are applied to a real kind cluster in CI and
+smoke-tested through port-forwarded services. They are not proof of production
 reliability.
 
-The blueprint includes a namespace, non-secret ConfigMap, FastAPI Deployment,
-ClusterIP Service, provider-specific Ingress placeholder, and optional HPA
-example. It intentionally does not mount private data, private models, raw EEG,
-or secrets.
+The blueprint includes a namespace, non-secret ConfigMap, FastAPI Deployment
+and Service, Next.js Deployment and Service, provider-specific Ingress
+placeholder, and optional HPA example. It intentionally does not mount private
+data, private models, raw EEG, or secrets.
 
 ### 5. Private Research Deployment Later
 
@@ -87,8 +99,13 @@ readiness design. The current public release is replay-mode and simulation only.
 - `scripts/smoke_deployment.py` for local and CI deployment smoke checks.
 - `backend/` as the FastAPI API package.
 - `scripts/smoke_backend.py` for API smoke checks.
+- `frontend/` as the Next.js public platform interface.
+- `frontend/Dockerfile` and `frontend/.dockerignore` for the frontend image.
+- `scripts/smoke_platform_contract.py` for full platform contract checks.
+- `scripts/smoke_compose_runtime.py` for Docker Compose HTTP runtime checks.
+- `scripts/smoke_k8s_runtime.py` and `scripts/run_kind_smoke.py` for Kubernetes runtime checks.
 - `Dockerfile`, `docker-compose.yml`, and `.dockerignore` for container builds.
-- `deploy/k8s/` as optional Kubernetes deployment scaffolding for the public API.
+- `deploy/k8s/` as optional Kubernetes deployment scaffolding for the public platform.
 - `scripts/validate_k8s_manifests.py` for Kubernetes manifest validation without a cluster.
 
 ## Intentionally Excluded
@@ -113,48 +130,88 @@ Minimum files required for the Streamlit Community Cloud classroom demo:
 - `src/wissai/**`
 - `docs/**`
 
-## Local Deployment Command
+## Local Development Commands
 
-Run the API:
+Run the backend:
 
 ```bash
 uvicorn backend.main:app --host 0.0.0.0 --port 8080
 ```
 
-Run the backend smoke check:
+Run the frontend:
 
 ```bash
-python scripts/smoke_backend.py
+cd frontend
+npm ci
+npm run dev
 ```
 
-Build and run the backend container:
-
-```bash
-docker build -t wissai-platform:local .
-docker compose up wissai-api
-```
-
-The API listens on `http://localhost:8080`.
-
-Validate the Kubernetes blueprint without connecting to a cluster:
-
-```bash
-python scripts/validate_k8s_manifests.py
-```
+The frontend opens at `http://localhost:3000` and proxies backend calls through
+`/api/backend/*`. Set `WISSAI_API_BASE_URL` only when the backend is not at
+`http://localhost:8080`.
 
 Run the optional Streamlit teaching interface:
 
-Install the public demo dependencies, then run:
-
 ```bash
 python -m streamlit run app/streamlit_app.py
+```
+
+Run public smoke checks:
+
+```bash
+python scripts/smoke_deployment.py
+python scripts/smoke_backend.py
+python scripts/smoke_platform_contract.py
 ```
 
 For an editable development install with tests:
 
 ```bash
 python -m pip install -e ".[dev]"
-python scripts/smoke_deployment.py
+python -m pytest -q
+```
+
+## Docker Deployment Commands
+
+Build the backend and frontend images:
+
+```bash
+docker build -t wissai-platform-api:local .
+docker build -f frontend/Dockerfile -t wissai-platform-frontend:local frontend
+```
+
+Run the integrated stack:
+
+```bash
+docker compose up --build -d wissai-api wissai-frontend
+```
+
+The API listens on `http://localhost:8080`; the frontend listens on
+`http://localhost:3000`; the frontend container receives
+`WISSAI_API_BASE_URL=http://wissai-api:8080`.
+
+Run the Compose runtime smoke check:
+
+```bash
+python scripts/smoke_compose_runtime.py
+```
+
+Stop and clean up Compose services:
+
+```bash
+docker compose down
+```
+
+Run the optional Streamlit teaching profile:
+
+```bash
+docker compose --profile teaching up --build wissai-streamlit
+```
+
+Validate Compose without starting services:
+
+```bash
+docker compose config
 ```
 
 For optional local Keras model loading:
@@ -165,6 +222,73 @@ python -m pip install -e ".[keras]"
 
 TensorFlow is imported lazily only when `load_keras_model` is called. Teaching Mode, replay mode,
 the synthetic sample lab, CSV validation, and the demo predictor do not require TensorFlow.
+
+## Kubernetes Blueprint Commands
+
+Validate the Kubernetes blueprint without connecting to a cluster:
+
+```bash
+python scripts/validate_k8s_manifests.py
+```
+
+Run the kind runtime smoke path when Docker, `kubectl`, and `kind` are
+available:
+
+```bash
+python scripts/run_kind_smoke.py
+```
+
+The kind smoke script builds `wissai-platform:latest` and
+`wissai-frontend:latest`, loads both images into kind, applies the namespace,
+ConfigMap, deployments, and services, waits for both rollouts, port-forwards the
+API to `127.0.0.1:18080` and frontend to `127.0.0.1:13000`, and runs
+`python scripts/smoke_k8s_runtime.py`.
+
+Keep the test cluster for debugging:
+
+```bash
+python scripts/run_kind_smoke.py --keep-cluster
+```
+
+Manual cleanup:
+
+```bash
+kind delete cluster --name wissai-runtime-smoke
+```
+
+For a real cluster, replace image names with an approved registry path, define
+image pull policy, ingress class, host, TLS, and provider annotations first,
+then apply:
+
+```bash
+kubectl apply -f deploy/k8s/namespace.yaml
+kubectl apply -f deploy/k8s/configmap.yaml
+kubectl apply -f deploy/k8s/deployment-api.yaml
+kubectl apply -f deploy/k8s/service-api.yaml
+kubectl apply -f deploy/k8s/deployment-frontend.yaml
+kubectl apply -f deploy/k8s/service-frontend.yaml
+kubectl apply -f deploy/k8s/ingress-example.yaml
+```
+
+The example ingress routes `/` to the frontend and `/api/v1`, `/health`, and
+`/ready` to the backend. The frontend's internal `/api/backend/*` proxy remains
+handled by Next.js.
+
+## Managed Container Deployment
+
+Use two services:
+
+- Backend service: build from root `Dockerfile`, expose port `8080`.
+- Frontend service: build from `frontend/Dockerfile`, expose port `3000`, set
+  `WISSAI_API_BASE_URL` to the backend service URL.
+- Replace local Kubernetes image names (`wissai-platform:latest` and
+  `wissai-frontend:latest`) with real registry image references before applying
+  manifests to an external cluster.
+
+Safe public variables are listed in `.env.example`. Do not place secrets,
+private model paths, raw EEG paths, tokens, or credentials in tracked files.
+No hosted production URL is documented until a deployment is actually created
+and verified.
 
 ## Streamlit Cloud Setup Checklist
 
@@ -231,16 +355,21 @@ Render:
 - Add a minimal web service start command for Streamlit.
 - Reuse `requirements.txt` unless a container image is introduced.
 
-Docker and Cloud Run:
+Docker and managed containers:
 
-- The default container command runs the FastAPI backend on port `8080`.
-- Keep TensorFlow out of the public image unless approved artefacts require it.
+- The backend container runs FastAPI on port `8080`.
+- The frontend container runs Next.js on port `3000`.
+- Wire the frontend to the backend with `WISSAI_API_BASE_URL`.
+- Docker Compose is runtime-tested with backend, frontend, proxy, and replay smoke checks.
+- Keep TensorFlow out of public images unless approved artefacts require it.
 - Build images in CI as a readiness gate; do not push or deploy automatically until a release
   process is approved.
-- Cloud Run or institutional container hosting are the preferred serious platform targets.
+- Cloud Run or institutional container hosting can run the two services after normal release and
+  platform verification gates pass.
 
 Kubernetes:
 
+- `deploy/k8s/` is applied to kind in CI for runtime validation.
 - Treat `deploy/k8s/` as provider-neutral scaffolding, not a deploy-and-forget release process.
 - Replace the example image, host, ingress class, TLS settings, and registry policy for a real
   cluster.

@@ -1,22 +1,45 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: wissai-api-example
+  name: wissai-platform-example
   namespace: wissai
   labels:
-    app.kubernetes.io/name: wissai-api
+    app.kubernetes.io/name: wissai-platform
     app.kubernetes.io/part-of: wissai-platform
   annotations:
+    # Provider-specific placeholder. Replace the class, host, TLS, and annotations
+    # for the target ingress controller before applying to a real cluster.
     kubernetes.io/ingress.class: example-provider
 spec:
   rules:
     - host: wissai.example.edu
       http:
         paths:
-          - path: /
+          - path: /api/v1
             pathType: Prefix
             backend:
               service:
                 name: wissai-api
+                port:
+                  name: http
+          - path: /health
+            pathType: Exact
+            backend:
+              service:
+                name: wissai-api
+                port:
+                  name: http
+          - path: /ready
+            pathType: Exact
+            backend:
+              service:
+                name: wissai-api
+                port:
+                  name: http
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: wissai-frontend
                 port:
                   name: http
