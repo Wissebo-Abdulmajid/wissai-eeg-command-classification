@@ -1,9 +1,12 @@
 # M11B Frontend Blueprint
 
-M11B should build a polished Next.js/React frontend on top of the FastAPI
-contract. This batch intentionally does not create a rushed frontend scaffold.
-The product frame is WissAI Platform: Classroom Studio, Research Workbench, BCI
+M11B adds a polished Next.js/React frontend on top of the FastAPI contract. The
+product frame is WissAI Platform: Classroom Studio, Research Workbench, BCI
 Runtime Layer, and Device/IoT Command Interface.
+
+The implementation lives in `frontend/` and uses the Next.js App Router,
+TypeScript, a small FastAPI proxy route, and reusable product components for
+layout, status, cards, metrics, pipeline views, charts, and replay inspection.
 
 ## UI Principles
 
@@ -15,20 +18,18 @@ Runtime Layer, and Device/IoT Command Interface.
 - No medical, clinical, assistive, emergency, live hardware, or production
   reliability claims.
 
-## Information Architecture
+## Implemented Information Architecture
 
 - Home: platform overview, current modes, service status, and responsible scope.
 - Classroom Studio: lessons, synthetic CSV lab, schema validation, leakage
   teaching, metrics, and windowing.
-- Research Workbench: aggregate private summaries, grouped-CV explanations,
-  model registry planning, and reproducibility notes.
-- BCI Runtime Layer: replay configuration, event table, confidence threshold,
+- Research Results: aggregate private summaries, grouped-CV explanations, model
+  registry planning, and reproducibility notes.
+- Replay Session: replay configuration, event table, confidence threshold,
   acceptance/rejection policy, and public-safe session summary.
-- Device/IoT Command Interface: future dry-run plugin view for accepted command
-  events, allowlists, adapter status, and safety controls.
-- API/Docs: endpoint explorer, request examples, and response contracts.
-- Governance: data boundary, artefact policy, security boundaries, release
-  checklist, and deployment posture.
+- Governance: data privacy, model governance, security boundaries, no medical
+  or live-hardware claims, and future Device/IoT command interface gates.
+- API Docs: endpoint explorer, request examples, and response contracts.
 
 ## Component System
 
@@ -40,17 +41,42 @@ Runtime Layer, and Device/IoT Command Interface.
 - Metrics for row counts, window counts, accepted predictions, and confidence.
 - Pipeline visualisation for CSV stream, buffer, features, predictor, threshold,
   and event log.
-- Charts for label distribution and threshold tradeoffs.
+- Charts for threshold tradeoffs.
 - Event tables with no raw EEG row display.
 
-## API Integration Plan
+Implemented component directories:
 
-- Use `/health` and `/ready` for status.
-- Use `/api/v1/metadata` to populate supported columns, labels, and limitations.
-- Use `/api/v1/validate-csv` for pasted/uploaded CSV text validation.
-- Use `/api/v1/window` for window-count previews.
-- Use `/api/v1/replay` for demo replay sessions.
-- Use `/api/v1/teaching/lessons` for teaching content.
+- `src/components/layout`: sticky navigation and footer.
+- `src/components/cards`: reusable surface cards.
+- `src/components/metrics`: metric tiles.
+- `src/components/pipeline`: replay pipeline map.
+- `src/components/charts`: abstract runtime signal and threshold tradeoff chart.
+- `src/components/status`: API status, teaching lessons, and replay workbench.
+
+## API Integration
+
+- `/health`, `/ready`, and `/api/v1/metadata` power frontend status panels.
+- `/api/v1/replay` powers the Replay Session workbench using the public sample
+  when no CSV text is provided.
+- `/api/v1/teaching/lessons` powers Classroom Studio lesson cards.
+- `/api/v1/validate-csv` and `/api/v1/window` are documented in API Docs and
+  remain ready for later CSV validation UI.
+
+The frontend browser calls `/api/backend/...`. The Next.js route
+`src/app/api/backend/[...path]/route.ts` forwards requests to the FastAPI
+service configured by `WISSAI_API_BASE_URL`, defaulting to
+`http://localhost:8080`. This avoids requiring browser CORS changes in the
+FastAPI backend.
+
+## CI Validation
+
+GitHub Actions validates the frontend as a separate Node.js 20 job. The required
+gates are deterministic install with `npm ci`, `npm run lint`, `npm run
+typecheck`, `npm run build`, and `npm audit --audit-level=high`.
+
+The workflow does not deploy the frontend. The FastAPI backend remains the
+source of public-safe runtime data, and the Next.js frontend remains an M11B
+foundation until M11C deployment packaging is added.
 
 ## Accessibility And Responsive Behaviour
 
@@ -59,6 +85,10 @@ Runtime Layer, and Device/IoT Command Interface.
 - Responsive layouts for mobile, tablet, and desktop.
 - Avoid text overlap and viewport-dependent font scaling.
 - Provide clear loading, empty, success, and error states.
+
+The current UI uses semantic headings, labelled controls, keyboard-accessible
+buttons, mobile navigation, responsive grids, and horizontal overflow for wide
+event tables.
 
 ## Future Authentication Boundary
 
@@ -72,6 +102,9 @@ before any real adapter is enabled.
 
 ## M11B Milestone
 
-M11B should deliver the Next.js app shell, design system, API client, core pages,
-responsive QA, and deployment wiring without adding private data or model
-artefacts.
+M11B delivers the Next.js app shell, design system, API client, core pages, and
+responsive UI foundation without adding private data or model artefacts.
+
+Docker and Kubernetes wiring remains an M11C deployment task so the Node build,
+runtime image, environment variables, and ingress/service boundaries can be
+reviewed as a deployment change rather than hidden inside the UI milestone.

@@ -12,6 +12,13 @@ htmlcov/
 build/
 dist/
 
+# Frontend dependencies and build output
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.turbo/
+frontend/*.tsbuildinfo
+
 # Local virtual environments
 .venv/
 venv/

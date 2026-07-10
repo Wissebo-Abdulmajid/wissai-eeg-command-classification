@@ -28,10 +28,11 @@ implement live EEG device streaming. Real-time Muse-style integration is future 
 Current deployable services:
 
 - FastAPI backend: API-first platform foundation on port `8080`.
+- Next.js frontend: premium public platform interface on port `3000`.
 - Streamlit teaching interface: classroom/research dashboard on port `8501`.
 
-The planned premium frontend is a Next.js/React application tracked in
-[docs/frontend_blueprint.md](docs/frontend_blueprint.md).
+The premium frontend is a Next.js/React application under [frontend](frontend), with architecture
+notes in [docs/frontend_blueprint.md](docs/frontend_blueprint.md).
 
 ## Current Scope
 
@@ -39,6 +40,8 @@ Implemented scope:
 
 - FastAPI API service for health, readiness, metadata, CSV validation, windowing, replay, and
   teaching lessons;
+- premium Next.js frontend for Classroom Studio, Replay Session, Research Results, Governance, and
+  API Docs;
 - offline EEG CSV/sample inference;
 - Teaching Mode v2 for public synthetic data, student labs, and lecturer-guided ML evaluation;
 - config-driven dataset inventory and baseline training scaffolding;
@@ -52,7 +55,7 @@ Implemented scope:
 - fixed-size sliding-window preprocessing;
 - reusable Python package under `src/wissai`;
 - Docker container foundation for the API service;
-- pytest, ruff, and GitHub Actions CI.
+- pytest, ruff, frontend lint/typecheck/build, npm audit, and GitHub Actions CI.
 
 Future scope:
 
@@ -60,7 +63,7 @@ Future scope:
 - documented 10-command model alignment;
 - hosted demo with documented artefact download/checksum process;
 - optional real hardware EEG stream ingestion after offline and replay workflows are stable.
-- premium Next.js/React frontend for the serious product experience.
+- deployment hardening for the Next.js frontend.
 
 ## Key Features
 
@@ -68,6 +71,7 @@ Future scope:
   Evaluation, Methodology, Teaching Mode, and Limitations sections:
   [app/streamlit_app.py](app/streamlit_app.py)
 - FastAPI backend: [backend](backend)
+- Premium Next.js frontend: [frontend](frontend)
 - API documentation: [docs/api.md](docs/api.md)
 - Production architecture: [docs/production_architecture.md](docs/production_architecture.md)
 - Frontend blueprint: [docs/frontend_blueprint.md](docs/frontend_blueprint.md)
@@ -100,6 +104,10 @@ backend/
   schemas.py                # Pydantic request/response contracts
   services.py               # Public-safe API service layer
   settings.py               # Non-secret runtime settings
+frontend/
+  src/app/                  # Next.js App Router pages and API proxy
+  src/components/           # Layout, cards, metrics, pipeline, charts, status UI
+  src/lib/                  # Typed FastAPI client, types, product constants
 src/wissai/
   config.py                 # Paths, labels, EEG columns, window defaults
   config_loader.py          # YAML config loading and validation
@@ -161,6 +169,33 @@ Useful public endpoints:
 
 See [docs/api.md](docs/api.md) for request and response examples.
 
+## Run The Next.js Frontend
+
+Start the FastAPI backend first, then run:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Open `http://localhost:3000`. The frontend uses a Next.js proxy at `/api/backend/...`, which
+forwards to `WISSAI_API_BASE_URL` and defaults to `http://localhost:8080`.
+
+Frontend checks:
+
+```bash
+cd frontend
+npm ci
+npm run lint
+npm run typecheck
+npm run build
+npm audit --audit-level=high
+```
+
+These frontend checks are required GitHub Actions gates. The frontend remains a deployment
+foundation; FastAPI is still the source of public-safe runtime data.
+
 ## Run The Streamlit Teaching Interface
 
 ```bash
@@ -193,7 +228,8 @@ No secrets are required for public classroom mode.
 ## Deployment Direction
 
 WissAI is now container-ready for an API-first public classroom backend. Streamlit remains available
-as a classroom dashboard, but it is not the final production architecture.
+as a classroom dashboard. The Next.js frontend is the production-facing surface foundation for
+future deployment work.
 
 The public deployment uses only the bundled synthetic sample data, Teaching Mode, replay-mode
 simulation, and `DemoPredictor`. It does not require private EEG data, private model binaries,
@@ -212,16 +248,24 @@ python -m ruff format --check src app backend tests scripts
 python -m pytest -q
 python scripts/smoke_deployment.py
 python scripts/smoke_backend.py
+python scripts/validate_k8s_manifests.py
 docker build -t wissai-platform:ci .
 ```
 
-For parity with CI after the platform scaffold, include scripts:
+Frontend CI parity:
 
 ```bash
-python -m compileall src app backend tests scripts
-python -m ruff check src app backend tests scripts
-python -m ruff format --check src app backend tests scripts
-python -m pytest -q
+cd frontend
+npm ci
+npm run lint
+npm run typecheck
+npm run build
+npm audit --audit-level=high
+```
+
+For replay CLI parity after the platform scaffold, include:
+
+```bash
 python scripts/run_replay_session.py --csv Data/sample/sample_eeg.csv --demo-predictor --out reports/replay_sample_session.json
 ```
 
@@ -352,6 +396,7 @@ Important limitations are documented in [docs/limitations.md](docs/limitations.m
 
 - not live streaming;
 - not medical or clinical-grade;
+- Next.js deployment packaging is not yet wired into Docker/Kubernetes;
 - current demo artefact appears four-class;
 - private 10-command results are exploratory and not production-grade;
 - EEG performance can vary across subject, session, device placement, and noise;
@@ -366,7 +411,7 @@ Important limitations are documented in [docs/limitations.md](docs/limitations.m
 - Add model registry metadata, checksums, and promotion criteria.
 - Produce a formal evaluation report.
 - Verify and publish the Streamlit Community Cloud classroom demo URL.
-- Build the M11B premium Next.js/React frontend against the FastAPI API.
+- Harden and deploy the M11B Next.js frontend through Docker/Kubernetes in M11C.
 - Add artefact hosting only after public-safe model release approval.
 - Add deployment hardening, monitoring, and operational runbooks.
 - Extend replay-mode runtime toward real hardware ingestion only after offline and simulation

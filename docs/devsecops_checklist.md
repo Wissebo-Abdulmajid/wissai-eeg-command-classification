@@ -14,7 +14,8 @@ This checklist is a release gate, not a claim that every control is complete.
 
 ## Dependency And Container Controls
 
-- [ ] Run dependency scanning in CI or repository security tooling.
+- [x] Run frontend high-severity npm dependency audit in CI.
+- [ ] Run broader dependency scanning in repository security tooling.
 - [ ] Pin or constrain runtime dependencies.
 - [ ] Build container images in CI without pushing by default.
 - [ ] Run the API container as a non-root user.
@@ -57,5 +58,10 @@ This checklist is a release gate, not a claim that every control is complete.
 - [ ] `python scripts/smoke_backend.py`
 - [ ] `python scripts/validate_k8s_manifests.py`
 - [ ] `docker build -t wissai-platform:ci .`
+- [ ] `cd frontend && npm ci`
+- [ ] `cd frontend && npm run lint`
+- [ ] `cd frontend && npm run typecheck`
+- [ ] `cd frontend && npm run build`
+- [ ] `cd frontend && npm audit --audit-level=high`
 - [ ] `git diff --check`
 - [ ] Privacy and artefact scan repeated immediately before release.
