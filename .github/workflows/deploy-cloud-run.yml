@@ -1,0 +1,58 @@
+name: Deploy Cloud Run
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Explicit Artifact Registry image tag, usually the release commit SHA"
+        required: true
+        type: string
+      confirm_deploy:
+        description: "Type DEPLOY after confirming Cloud Run and Artifact Registry costs"
+        required: true
+        type: string
+
+jobs:
+  deploy:
+    if: ${{ inputs.confirm_deploy == 'DEPLOY' }}
+    runs-on: ubuntu-latest
+    environment: cloud-run
+
+    permissions:
+      contents: read
+
+    env:
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      GCP_REGION: ${{ vars.GCP_REGION }}
+      ARTIFACT_REPOSITORY: ${{ vars.ARTIFACT_REPOSITORY }}
+      BACKEND_SERVICE_NAME: ${{ vars.BACKEND_SERVICE_NAME }}
+      FRONTEND_SERVICE_NAME: ${{ vars.FRONTEND_SERVICE_NAME }}
+      IMAGE_TAG: ${{ inputs.image_tag }}
+      APP_ENV: ${{ vars.APP_ENV }}
+      WISSAI_MODE: ${{ vars.WISSAI_MODE }}
+      LOG_LEVEL: ${{ vars.LOG_LEVEL }}
+      MAX_UPLOAD_ROWS: ${{ vars.MAX_UPLOAD_ROWS }}
+      DEMO_MAX_WINDOWS: ${{ vars.DEMO_MAX_WINDOWS }}
+      CONFIRM_CLOUD_RUN_DEPLOY: "YES"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SERVICE_ACCOUNT_KEY_JSON }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Deploy backend and frontend
+        id: deploy
+        run: bash scripts/deploy_cloud_run.sh
+
+      - name: Hosted smoke test
+        run: |
+          python scripts/smoke_hosted_platform.py \
+            --backend-url "${{ steps.deploy.outputs.backend_url }}" \
+            --frontend-url "${{ steps.deploy.outputs.frontend_url }}"

@@ -25,6 +25,9 @@ This checklist is a release gate, not a claim that every control is complete.
 - [x] Apply Kubernetes manifests to kind and run service smoke checks in CI.
 - [ ] Keep TensorFlow out of the public image unless a reviewed artefact release requires it.
 - [ ] Use least-privilege service accounts for future hosted deployments.
+- [ ] Use manual-only hosted deployment workflows with environment protection.
+- [ ] Confirm Cloud Run and Artifact Registry resources are created only after explicit approval.
+- [ ] Run hosted smoke validation after every managed deployment.
 
 ## API Controls
 
@@ -52,6 +55,19 @@ This checklist is a release gate, not a claim that every control is complete.
 - [ ] Document deployment network boundaries and allowed origins.
 - [ ] Add dependency, container, and secret scans as release gates.
 
+## Managed Hosting Controls
+
+- [ ] Confirm `gcloud` is installed and authenticated before any Cloud Run deployment.
+- [ ] Confirm the target project, region, Artifact Registry repository, and service names.
+- [ ] Confirm Artifact Registry image names are explicit and commit/release tagged.
+- [ ] Confirm deployment scripts do not enable APIs or create paid resources automatically.
+- [ ] Confirm frontend `WISSAI_API_BASE_URL` points to the deployed backend URL.
+- [ ] Confirm hosted smoke tests pass for backend health, readiness, metadata, frontend root,
+  frontend backend proxy, and replay.
+- [ ] Keep GKE/Kubernetes as an advanced path; do not create a cluster without explicit approval.
+- [ ] Do not claim production reliability until monitoring, alerting, SLOs, and incident response
+  are designed and exercised.
+
 ## Release Gate
 
 - [ ] `python -m compileall src app backend tests scripts`
@@ -62,6 +78,8 @@ This checklist is a release gate, not a claim that every control is complete.
 - [ ] `python scripts/smoke_backend.py`
 - [ ] `python scripts/smoke_platform_contract.py`
 - [ ] `python scripts/validate_k8s_manifests.py`
+- [ ] `python scripts/smoke_hosted_platform.py --backend-url "<backend-url>" --frontend-url
+  "<frontend-url>"` after hosted deployment.
 - [ ] `docker build -t wissai-platform-api:ci .`
 - [ ] `docker build -f frontend/Dockerfile -t wissai-platform-frontend:ci frontend`
 - [ ] `docker compose config`

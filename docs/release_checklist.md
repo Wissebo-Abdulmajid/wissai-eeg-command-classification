@@ -13,6 +13,8 @@ Use this checklist before publishing a classroom deployment URL, GitHub release,
 - Run `python scripts/smoke_backend.py`.
 - Run `python scripts/smoke_platform_contract.py`.
 - Run `python scripts/validate_k8s_manifests.py`.
+- Run `python scripts/smoke_hosted_platform.py --backend-url "<backend-url>" --frontend-url
+  "<frontend-url>"` after a real hosted deployment exists.
 - Run `docker build -t wissai-platform-api:ci .` when Docker is available.
 - Run `docker build -f frontend/Dockerfile -t wissai-platform-frontend:ci frontend` when Docker is
   available.
@@ -84,6 +86,28 @@ Use this checklist before publishing a classroom deployment URL, GitHub release,
 - Confirm `docker build -f frontend/Dockerfile -t wissai-platform-frontend:ci frontend` succeeds
   when Docker is available.
 
+## Cloud Run Launch Checklist
+
+- Confirm `gcloud --version` succeeds.
+- Confirm `gcloud auth list` shows the intended active account.
+- Confirm `gcloud config get-value project` matches the intended project.
+- Confirm `gcloud config get-value run/region` matches the intended region.
+- Confirm Cloud Run and Artifact Registry APIs are enabled only after explicit approval.
+- Confirm the Artifact Registry Docker repository exists before running deployment scripts.
+- Confirm `GCP_PROJECT_ID`, `GCP_REGION`, `ARTIFACT_REPOSITORY`, `BACKEND_SERVICE_NAME`,
+  `FRONTEND_SERVICE_NAME`, `IMAGE_TAG`, `APP_ENV`, `WISSAI_MODE`, `LOG_LEVEL`,
+  `MAX_UPLOAD_ROWS`, and `DEMO_MAX_WINDOWS` are explicit.
+- Confirm `CONFIRM_CLOUD_RUN_DEPLOY=YES` is set only after cost/resource approval.
+- Confirm image names follow
+  `<region>-docker.pkg.dev/<project>/<repository>/<service>:<image-tag>`.
+- Run `scripts/deploy_cloud_run.sh` or `scripts/deploy_cloud_run.ps1`.
+- Run `python scripts/smoke_hosted_platform.py --backend-url "<backend-url>" --frontend-url
+  "<frontend-url>"`.
+- Fill a deployment record from `docs/deployment_record_template.md` using only real URLs.
+- Confirm rollback revisions are known for backend and frontend.
+- Do not claim production reliability until monitoring, alerting, SLOs, and incident response
+  are implemented and exercised.
+
 ## Kubernetes Blueprint Checklist
 
 - Confirm `python scripts/validate_k8s_manifests.py` passes.
@@ -94,6 +118,7 @@ Use this checklist before publishing a classroom deployment URL, GitHub release,
 - Confirm the manifests do not include `Secret`, `hostPath`, private data paths, or model paths.
 - Confirm production registry image names are substituted before using these manifests outside
   kind/local testing.
+- Confirm no GKE or external cluster is created without explicit cluster-cost approval.
 
 ## Post-Deployment Classroom Checklist
 

@@ -80,21 +80,36 @@ rows from replay responses. It does not load private artefacts in public mode.
 
 - Local Docker and `docker compose` for development and review, with HTTP
   smoke checks for backend, frontend, frontend proxy, and replay.
-- Managed container hosting for separate backend and frontend services once
-  release gates pass.
+- Google Cloud Run as the primary managed container path for separate backend
+  and frontend services once release gates, credentials, and explicit
+  cloud-resource approval are in place.
 - Kubernetes manifests under `deploy/k8s/`, applied to kind in CI for runtime
   validation through port-forwarded service smoke checks.
 - Institutional container hosting for private deployments that need controlled
   model artefacts or approved private data.
+
+Cloud Run deployment uses Artifact Registry image names in this form:
+
+```text
+<region>-docker.pkg.dev/<project>/<repository>/<backend-service>:<image-tag>
+<region>-docker.pkg.dev/<project>/<repository>/<frontend-service>:<image-tag>
+```
+
+The frontend service is configured at runtime with `WISSAI_API_BASE_URL` set to
+the backend Cloud Run URL. Hosted verification uses
+`scripts/smoke_hosted_platform.py` against the backend and frontend public URLs.
+The public deployment remains synthetic-sample and demo-predictor only.
 
 ## Security Boundary
 
 Public mode has no secrets and no private artefacts. Input validation, row
 limits, non-root containers, raw-data response restrictions, frontend API
 proxying, Docker Compose runtime checks, Kubernetes kind runtime checks, and CI
-smoke checks are the first controls. Authentication,
-authorisation, audit logging, rate limits, private model registry access, and
-network policy remain future work for private deployments.
+smoke checks are the first controls. Cloud Run deployment adds managed HTTPS
+service URLs and Artifact Registry images, but it does not by itself provide
+production reliability, private-mode safety, or multi-user governance.
+Authentication, authorisation, audit logging, rate limits, private model
+registry access, and network policy remain future work for private deployments.
 
 Device-control integrations must remain behind an accepted-command policy,
 allowlisted adapters, dry-run defaults, safety interlocks, manual override, and
@@ -104,5 +119,6 @@ audit logging. The public platform does not perform real device actuation.
 
 The foundation does not yet include structured request logs, metrics, tracing,
 external uptime checks, latency SLOs, alerting, or incident runbooks. Docker and
-kind runtime checks validate deployability, not production reliability. These
-controls should be added before any production reliability claim.
+kind runtime checks, and hosted smoke tests validate deployability, not
+production reliability. These controls should be added before any production
+reliability claim.

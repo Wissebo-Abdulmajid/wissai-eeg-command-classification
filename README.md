@@ -244,9 +244,29 @@ The public deployment uses only the bundled synthetic sample data, Teaching Mode
 simulation, and `DemoPredictor`. It does not require private EEG data, private model binaries,
 notebooks, TensorFlow, or local Windows paths.
 
+The managed hosted launch path targets Google Cloud Run with two services:
+
+- backend image from the root `Dockerfile`, published to Artifact Registry as
+  `<region>-docker.pkg.dev/<project>/<repository>/<backend-service>:<image-tag>`;
+- frontend image from `frontend/Dockerfile`, published as
+  `<region>-docker.pkg.dev/<project>/<repository>/<frontend-service>:<image-tag>`;
+- frontend runtime variable `WISSAI_API_BASE_URL` set to the deployed backend URL.
+
+Use [scripts/deploy_cloud_run.sh](scripts/deploy_cloud_run.sh) or
+[scripts/deploy_cloud_run.ps1](scripts/deploy_cloud_run.ps1) only after Google Cloud ownership,
+costs, APIs, authentication, and the Artifact Registry repository are confirmed. The scripts do not
+enable APIs or create paid resources automatically.
+
+After a hosted deployment, run:
+
+```bash
+python scripts/smoke_hosted_platform.py --backend-url "<backend-url>" --frontend-url "<frontend-url>"
+```
+
 No hosted production URL is claimed in this repository. Managed container or Kubernetes deployment
-still requires platform-specific image registry, ingress/TLS, monitoring, access control, and
-release verification.
+still requires platform-specific image registry, ingress/TLS, monitoring, access control,
+operational alerting, an incident process, and release verification before any production
+reliability claim.
 
 Deployment details and verification steps are in [docs/deployment.md](docs/deployment.md).
 Screenshots should be added only after hosted deployment verification and must not show private
@@ -263,6 +283,7 @@ python scripts/smoke_deployment.py
 python scripts/smoke_backend.py
 python scripts/smoke_platform_contract.py
 python scripts/validate_k8s_manifests.py
+python scripts/smoke_hosted_platform.py --backend-url "<backend-url>" --frontend-url "<frontend-url>"  # after hosted deployment
 python scripts/smoke_compose_runtime.py  # after docker compose up
 python scripts/run_kind_smoke.py         # requires Docker, kubectl, and kind
 docker build -t wissai-platform-api:ci .
@@ -430,7 +451,8 @@ Important limitations are documented in [docs/limitations.md](docs/limitations.m
 - Add model registry metadata, checksums, and promotion criteria.
 - Produce a formal evaluation report.
 - Verify and publish the Streamlit Community Cloud classroom demo URL.
-- Plan managed-container deployment for separate backend and frontend services.
+- Execute and record the first managed Cloud Run deployment after Google Cloud credentials and
+  explicit cost/resource approval are available.
 - Add artefact hosting only after public-safe model release approval.
 - Add deployment hardening, monitoring, and operational runbooks.
 - Extend replay-mode runtime toward real hardware ingestion only after offline and simulation

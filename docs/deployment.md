@@ -290,6 +290,161 @@ private model paths, raw EEG paths, tokens, or credentials in tracked files.
 No hosted production URL is documented until a deployment is actually created
 and verified.
 
+### Google Cloud Run Launch Path
+
+Cloud Run is the primary managed hosting target for M11D. The launch package
+uses:
+
+- one public backend Cloud Run service;
+- one public frontend Cloud Run service;
+- Artifact Registry Docker images;
+- the hosted smoke test in `scripts/smoke_hosted_platform.py`;
+- a deployment record based on `docs/deployment_record_template.md`.
+
+Actual deployment must not start until the project owner confirms cloud costs
+and resource creation. The deployment scripts do not enable APIs, create a
+project, create service accounts, or create the Artifact Registry repository.
+
+Install and authenticate Google Cloud CLI before deployment:
+
+```bash
+gcloud --version
+gcloud auth login
+gcloud config set project <gcp-project-id>
+gcloud config set run/region <region>
+gcloud auth list
+gcloud config get-value project
+gcloud config get-value run/region
+```
+
+Enable APIs only after explicit approval:
+
+```bash
+gcloud services enable run.googleapis.com artifactregistry.googleapis.com --project <gcp-project-id>
+```
+
+Create the Artifact Registry repository only after explicit approval:
+
+```bash
+gcloud artifacts repositories create <artifact-repository> \
+  --repository-format=docker \
+  --location=<region> \
+  --project=<gcp-project-id>
+```
+
+Required deployment variables:
+
+```bash
+export GCP_PROJECT_ID="<gcp-project-id>"
+export GCP_REGION="<region>"
+export ARTIFACT_REPOSITORY="<artifact-repository>"
+export BACKEND_SERVICE_NAME="<backend-service-name>"
+export FRONTEND_SERVICE_NAME="<frontend-service-name>"
+export IMAGE_TAG="<git-commit-or-release-tag>"
+export APP_ENV="production"
+export WISSAI_MODE="public_classroom"
+export LOG_LEVEL="INFO"
+export MAX_UPLOAD_ROWS="5000"
+export DEMO_MAX_WINDOWS="25"
+export CONFIRM_CLOUD_RUN_DEPLOY="YES"
+```
+
+PowerShell uses the same variable names through `$env:<name>`.
+
+Artifact Registry image naming convention:
+
+```text
+<region>-docker.pkg.dev/<project>/<repository>/<backend-service>:<image-tag>
+<region>-docker.pkg.dev/<project>/<repository>/<frontend-service>:<image-tag>
+```
+
+Run the Bash deployment script:
+
+```bash
+bash scripts/deploy_cloud_run.sh
+```
+
+Run the PowerShell deployment script:
+
+```powershell
+.\scripts\deploy_cloud_run.ps1
+```
+
+The scripts build both images, push them, deploy the backend, capture the
+backend URL, deploy the frontend with `WISSAI_API_BASE_URL` set to that backend
+URL, and print both hosted URLs. They do not include secrets and the backend
+image copies only `Data/sample/` from the public data tree.
+
+Run hosted smoke validation:
+
+```bash
+python scripts/smoke_hosted_platform.py --backend-url "<backend-url>" --frontend-url "<frontend-url>"
+```
+
+The hosted smoke test checks:
+
+- backend `/health`;
+- backend `/ready`;
+- backend `/api/v1/metadata`;
+- frontend `/`;
+- frontend `/api/backend/health`;
+- replay through the backend and frontend proxy using synthetic sample CSV;
+- replay response does not return raw EEG channel rows.
+
+Record the real deployment in a new file based on
+`docs/deployment_record_template.md`. Do not fill placeholder or fake URLs.
+
+### Cloud Run Rollback
+
+List revisions:
+
+```bash
+gcloud run revisions list --service <service-name> --region <region> --project <gcp-project-id>
+```
+
+Route all traffic to a previous ready revision:
+
+```bash
+gcloud run services update-traffic <service-name> \
+  --region <region> \
+  --project <gcp-project-id> \
+  --to-revisions <previous-revision>=100
+```
+
+Rollback should be followed by the hosted smoke test and a deployment record
+update.
+
+### GitHub Actions Deployment
+
+`.github/workflows/deploy-cloud-run.yml` is manual-only through
+`workflow_dispatch`. It does not run on push or pull request. It expects a
+GitHub environment named `cloud-run`, repository or environment variables for
+the required deployment settings, and a secret named
+`GCP_SERVICE_ACCOUNT_KEY_JSON` unless the workflow is adapted to Workload
+Identity Federation.
+
+Required GitHub variables:
+
+- `GCP_PROJECT_ID`
+- `GCP_REGION`
+- `ARTIFACT_REPOSITORY`
+- `BACKEND_SERVICE_NAME`
+- `FRONTEND_SERVICE_NAME`
+- `APP_ENV`
+- `WISSAI_MODE`
+- `LOG_LEVEL`
+- `MAX_UPLOAD_ROWS`
+- `DEMO_MAX_WINDOWS`
+
+Manual inputs:
+
+- `image_tag`
+- `confirm_deploy`, which must equal `DEPLOY`
+
+The workflow builds and deploys both services through
+`scripts/deploy_cloud_run.sh`, then runs the hosted smoke test against the
+returned URLs.
+
 ## Streamlit Cloud Setup Checklist
 
 - Repository: public WissAI GitHub repository.
@@ -373,6 +528,8 @@ Kubernetes:
 - Treat `deploy/k8s/` as provider-neutral scaffolding, not a deploy-and-forget release process.
 - Replace the example image, host, ingress class, TLS settings, and registry policy for a real
   cluster.
+- Use GKE only after explicit cluster-creation approval, budget confirmation, IAM design, and
+  operational ownership are documented.
 - Add authentication, authorisation, rate limiting, audit logging, network policy, monitoring,
   alerts, and secrets management before any private or multi-user reliability claim.
 - Do not add private data or model mounts to the public blueprint.
