@@ -92,6 +92,54 @@ def _build_images() -> None:
     _run(["docker", "build", "-f", "frontend/Dockerfile", "-t", FRONTEND_IMAGE, "frontend"])
 
 
+def _print_rollout_diagnostics(cluster_name: str, deployment_name: str) -> None:
+    selector = f"app.kubernetes.io/name={deployment_name}"
+    print(f"[INFO] Diagnostics for failed Deployment/{deployment_name} rollout", flush=True)
+    commands = (
+        _kubectl(cluster_name, "get", "pods", "-n", "wissai", "-o", "wide"),
+        _kubectl(cluster_name, "describe", "deployment", deployment_name, "-n", "wissai"),
+        _kubectl(cluster_name, "describe", "pods", "-n", "wissai", "-l", selector),
+        _kubectl(
+            cluster_name,
+            "logs",
+            "-n",
+            "wissai",
+            "-l",
+            selector,
+            "--tail=200",
+            "--all-containers=true",
+        ),
+        _kubectl(
+            cluster_name,
+            "get",
+            "events",
+            "-n",
+            "wissai",
+            "--sort-by=.lastTimestamp",
+        ),
+    )
+    for command in commands:
+        _run(command, check=False)
+
+
+def _wait_for_rollout(cluster_name: str, deployment_name: str) -> None:
+    try:
+        _run(
+            _kubectl(
+                cluster_name,
+                "rollout",
+                "status",
+                f"deployment/{deployment_name}",
+                "-n",
+                "wissai",
+                "--timeout=180s",
+            )
+        )
+    except subprocess.CalledProcessError:
+        _print_rollout_diagnostics(cluster_name, deployment_name)
+        raise
+
+
 def run_kind_smoke(cluster_name: str, *, skip_build: bool, keep_cluster: bool) -> None:
     _require_tool("docker")
     _require_tool("kind")
@@ -111,28 +159,8 @@ def run_kind_smoke(cluster_name: str, *, skip_build: bool, keep_cluster: bool) -
         _run(["kind", "load", "docker-image", API_IMAGE, "--name", cluster_name])
         _run(["kind", "load", "docker-image", FRONTEND_IMAGE, "--name", cluster_name])
         _apply_manifests(cluster_name)
-        _run(
-            _kubectl(
-                cluster_name,
-                "rollout",
-                "status",
-                "deployment/wissai-api",
-                "-n",
-                "wissai",
-                "--timeout=180s",
-            )
-        )
-        _run(
-            _kubectl(
-                cluster_name,
-                "rollout",
-                "status",
-                "deployment/wissai-frontend",
-                "-n",
-                "wissai",
-                "--timeout=180s",
-            )
-        )
+        _wait_for_rollout(cluster_name, "wissai-api")
+        _wait_for_rollout(cluster_name, "wissai-frontend")
 
         api_forward = _start_port_forward(cluster_name, "wissai-api", "18080:8080")
         frontend_forward = _start_port_forward(cluster_name, "wissai-frontend", "13000:3000")

@@ -69,7 +69,7 @@ def _proxy_headers(token: str = PROXY_TOKEN) -> dict[str, str]:
 def test_health_returns_200_without_proxy_token(monkeypatch: pytest.MonkeyPatch) -> None:
     client = _protected_client(monkeypatch)
 
-    response = client.get("/health")
+    response = client.get("/health", headers={"Host": "localhost"})
 
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
@@ -78,10 +78,19 @@ def test_health_returns_200_without_proxy_token(monkeypatch: pytest.MonkeyPatch)
 def test_ready_returns_200_without_proxy_token(monkeypatch: pytest.MonkeyPatch) -> None:
     client = _protected_client(monkeypatch)
 
-    response = client.get("/ready")
+    response = client.get("/ready", headers={"Host": "localhost"})
 
     assert response.status_code == 200
     assert response.json()["ready"] is True
+
+
+def test_probe_path_rejects_untrusted_pod_ip_host(monkeypatch: pytest.MonkeyPatch) -> None:
+    client = _protected_client(monkeypatch)
+
+    response = client.get("/ready", headers={"Host": "10.244.0.9"})
+
+    assert response.status_code == 400
+    assert response.text == "Invalid host header"
 
 
 def test_protected_metadata_rejects_missing_proxy_token(

@@ -10,7 +10,10 @@ import yaml
 EXPECTED_NAMESPACE = "wissai"
 EXPECTED_API_PORT = 8080
 EXPECTED_FRONTEND_PORT = 3000
+EXPECTED_API_IMAGE = "wissai-platform:latest"
+EXPECTED_FRONTEND_IMAGE = "wissai-frontend:latest"
 EXPECTED_FRONTEND_API_BASE_URL = "http://wissai-api.wissai.svc.cluster.local:8080"
+EXPECTED_PROBE_HOST = "localhost"
 MANIFEST_DIR = Path("deploy") / "k8s"
 REQUIRED_FILES = {
     "namespace.yaml",
@@ -144,6 +147,15 @@ def _validate_configmap(documents: list[dict[str, Any]]) -> list[str]:
     for key, expected in expected_values.items():
         if data.get(key) != expected:
             errors.append(f"ConfigMap/wissai-api-config must set {key}={expected}")
+
+    allowed_hosts = [host.strip() for host in data.get("WISSAI_ALLOWED_HOSTS", "").split(",")]
+    if EXPECTED_PROBE_HOST not in allowed_hosts:
+        errors.append(
+            "ConfigMap/wissai-api-config WISSAI_ALLOWED_HOSTS must include "
+            f"{EXPECTED_PROBE_HOST} for Kubernetes probes"
+        )
+    if "*" in allowed_hosts:
+        errors.append("ConfigMap/wissai-api-config WISSAI_ALLOWED_HOSTS must not contain '*'")
     return errors
 
 
@@ -166,13 +178,72 @@ def _validate_container_port(
 
 
 def _validate_probe(
-    deployment_name: str, container: dict[str, Any], probe_name: str, expected_path: str
+    deployment_name: str,
+    container: dict[str, Any],
+    probe_name: str,
+    expected_path: str,
+    *,
+    expected_host: str | None = None,
 ) -> list[str]:
-    probe = container.get(probe_name, {})
-    actual_path = probe.get("httpGet", {}).get("path")
-    if actual_path == expected_path:
-        return []
-    return [f"Deployment/{deployment_name} must define {probe_name} httpGet path {expected_path}"]
+    errors: list[str] = []
+    http_get = container.get(probe_name, {}).get("httpGet", {})
+    actual_path = http_get.get("path")
+    if actual_path != expected_path:
+        errors.append(
+            f"Deployment/{deployment_name} must define {probe_name} httpGet path {expected_path}"
+        )
+
+    if expected_host is not None:
+        headers = http_get.get("httpHeaders", [])
+        actual_host = next(
+            (header.get("value") for header in headers if header.get("name", "").lower() == "host"),
+            None,
+        )
+        if actual_host != expected_host:
+            errors.append(
+                f"Deployment/{deployment_name} must set {probe_name} Host header to {expected_host}"
+            )
+    return errors
+
+
+def _validate_image(
+    deployment_name: str, container: dict[str, Any], expected_image: str
+) -> list[str]:
+    errors: list[str] = []
+    if container.get("image") != expected_image:
+        errors.append(f"Deployment/{deployment_name} must use image {expected_image}")
+    if container.get("imagePullPolicy") != "IfNotPresent":
+        errors.append(f"Deployment/{deployment_name} must set imagePullPolicy: IfNotPresent")
+    return errors
+
+
+def _validate_selectors(
+    documents: list[dict[str, Any]], deployment_name: str, deployment: dict[str, Any]
+) -> list[str]:
+    errors: list[str] = []
+    deployment_selector = deployment.get("spec", {}).get("selector", {}).get("matchLabels", {})
+    pod_labels = (
+        deployment.get("spec", {}).get("template", {}).get("metadata", {}).get("labels", {})
+    )
+    service = _find_named_kind(documents, "Service", deployment_name)
+    service_selector = {} if service is None else service.get("spec", {}).get("selector", {})
+
+    if not deployment_selector or any(
+        pod_labels.get(key) != value for key, value in deployment_selector.items()
+    ):
+        errors.append(f"Deployment/{deployment_name} selector must match all pod template labels")
+    if service is not None and service_selector != deployment_selector:
+        errors.append(
+            f"Service/{deployment_name} selector must match Deployment/{deployment_name} selector"
+        )
+    return errors
+
+
+def _uses_configmap(container: dict[str, Any], configmap_name: str) -> bool:
+    return any(
+        entry.get("configMapRef", {}).get("name") == configmap_name
+        for entry in container.get("envFrom", [])
+    )
 
 
 def _validate_deployment_security(
@@ -244,10 +315,33 @@ def _validate_api_deployment(documents: list[dict[str, Any]]) -> list[str]:
         return ["Deployment/wissai-api must include a container named wissai-api"]
 
     errors.extend(_validate_container_port("wissai-api", api_container, EXPECTED_API_PORT))
-    errors.extend(_validate_probe("wissai-api", api_container, "readinessProbe", "/ready"))
-    errors.extend(_validate_probe("wissai-api", api_container, "livenessProbe", "/health"))
+    errors.extend(
+        _validate_probe(
+            "wissai-api",
+            api_container,
+            "readinessProbe",
+            "/ready",
+            expected_host=EXPECTED_PROBE_HOST,
+        )
+    )
+    errors.extend(
+        _validate_probe(
+            "wissai-api",
+            api_container,
+            "livenessProbe",
+            "/health",
+            expected_host=EXPECTED_PROBE_HOST,
+        )
+    )
+    errors.extend(_validate_image("wissai-api", api_container, EXPECTED_API_IMAGE))
+    errors.extend(_validate_selectors(documents, "wissai-api", deployment))
     errors.extend(_validate_deployment_security("wissai-api", deployment, api_container))
     errors.extend(_validate_resources("wissai-api", api_container))
+    if not _uses_configmap(api_container, "wissai-api-config"):
+        errors.append(
+            "Deployment/wissai-api must load proxy-token security settings from "
+            "ConfigMap/wissai-api-config"
+        )
     return errors
 
 
@@ -266,6 +360,8 @@ def _validate_frontend_deployment(documents: list[dict[str, Any]]) -> list[str]:
     )
     errors.extend(_validate_probe("wissai-frontend", frontend_container, "readinessProbe", "/"))
     errors.extend(_validate_probe("wissai-frontend", frontend_container, "livenessProbe", "/"))
+    errors.extend(_validate_image("wissai-frontend", frontend_container, EXPECTED_FRONTEND_IMAGE))
+    errors.extend(_validate_selectors(documents, "wissai-frontend", deployment))
     errors.extend(_validate_deployment_security("wissai-frontend", deployment, frontend_container))
     errors.extend(_validate_resources("wissai-frontend", frontend_container))
 
