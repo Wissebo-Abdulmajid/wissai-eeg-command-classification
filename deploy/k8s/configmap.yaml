@@ -10,3 +10,10 @@ data:
   APP_ENV: production
   WISSAI_MODE: public_classroom
   LOG_LEVEL: INFO
+  MAX_UPLOAD_ROWS: "5000"
+  DEMO_MAX_WINDOWS: "25"
+  WISSAI_REQUIRE_PROXY_TOKEN: "true"
+  WISSAI_ENABLE_DOCS: "false"
+  WISSAI_ALLOWED_ORIGINS: http://localhost:13000,http://127.0.0.1:13000
+  WISSAI_ALLOWED_HOSTS: localhost,127.0.0.1,wissai-api,wissai-api.wissai.svc.cluster.local,*.hf.space
+  WISSAI_PROXY_TOKEN: local-k8s-proxy-token

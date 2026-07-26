@@ -19,6 +19,13 @@ def _int_from_env(name: str, default: int) -> int:
     return parsed
 
 
+def _bool_from_env(name: str, default: bool) -> bool:
+    value = os.getenv(name)
+    if value is None or value.strip() == "":
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
 @dataclass(frozen=True)
 class Settings:
     """Non-secret public deployment settings."""
@@ -28,6 +35,7 @@ class Settings:
     wissai_mode: str = os.getenv("WISSAI_MODE", "public_classroom")
     max_upload_rows: int = _int_from_env("MAX_UPLOAD_ROWS", 5000)
     demo_max_windows: int = _int_from_env("DEMO_MAX_WINDOWS", 25)
+    enable_docs: bool = _bool_from_env("WISSAI_ENABLE_DOCS", False)
     service_name: str = "wissai-api"
     version: str = "0.1.0"
 

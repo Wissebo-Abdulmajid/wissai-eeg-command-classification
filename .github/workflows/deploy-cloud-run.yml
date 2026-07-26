@@ -33,6 +33,7 @@ jobs:
       LOG_LEVEL: ${{ vars.LOG_LEVEL }}
       MAX_UPLOAD_ROWS: ${{ vars.MAX_UPLOAD_ROWS }}
       DEMO_MAX_WINDOWS: ${{ vars.DEMO_MAX_WINDOWS }}
+      WISSAI_PROXY_TOKEN: ${{ secrets.WISSAI_PROXY_TOKEN }}
       CONFIRM_CLOUD_RUN_DEPLOY: "YES"
 
     steps:

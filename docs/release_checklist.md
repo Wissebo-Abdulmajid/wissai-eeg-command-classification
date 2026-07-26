@@ -14,7 +14,8 @@ Use this checklist before publishing a classroom deployment URL, GitHub release,
 - Run `python scripts/smoke_platform_contract.py`.
 - Run `python scripts/validate_k8s_manifests.py`.
 - Run `python scripts/smoke_hosted_platform.py --backend-url "<backend-url>" --frontend-url
-  "<frontend-url>"` after a real hosted deployment exists.
+  "<frontend-url>"` after a real hosted deployment exists; direct protected backend calls should
+  be rejected and frontend proxy calls should pass.
 - Run `docker build -t wissai-platform-api:ci .` when Docker is available.
 - Run `docker build -f frontend/Dockerfile -t wissai-platform-frontend:ci frontend` when Docker is
   available.
@@ -68,12 +69,16 @@ Use this checklist before publishing a classroom deployment URL, GitHub release,
 
 - Confirm `uvicorn backend.main:app --host 0.0.0.0 --port 8080` starts locally.
 - Confirm `/health`, `/ready`, `/api/v1/metadata`, and `/api/v1/replay` work.
+- Confirm protected `/api/v1/*` calls require `X-WissAI-Proxy-Token` when
+  `WISSAI_REQUIRE_PROXY_TOKEN=true`.
 - Confirm replay responses contain event summaries only, not raw EEG rows.
 - Confirm the Docker image starts as the FastAPI backend by default.
 - Confirm `docker compose up --build -d wissai-api wissai-frontend` exposes the API on port
   `8080` and the frontend on port `3000`.
 - Confirm `python scripts/smoke_compose_runtime.py` passes against the running Compose stack.
-- Confirm the frontend container sets `WISSAI_API_BASE_URL` to the backend service URL.
+- Confirm the frontend container sets server-only `WISSAI_API_BASE_URL` to the backend service URL.
+- Confirm the frontend and backend share the same local/CI proxy token in Compose and kind smoke
+  paths.
 - Confirm the optional Streamlit compose profile is teaching-only.
 
 ## Frontend Release Checklist
@@ -86,6 +91,20 @@ Use this checklist before publishing a classroom deployment URL, GitHub release,
 - Confirm `docker build -f frontend/Dockerfile -t wissai-platform-frontend:ci frontend` succeeds
   when Docker is available.
 
+## Vercel And Hugging Face Review Checklist
+
+- Confirm Vercel has server-only `WISSAI_API_BASE_URL`, `WISSAI_PROXY_TOKEN`,
+  `WISSAI_PROXY_MAX_BODY_BYTES`, and `NEXT_TELEMETRY_DISABLED`.
+- Confirm Hugging Face has `APP_ENV=production`, explicit allowed origins/hosts,
+  `WISSAI_REQUIRE_PROXY_TOKEN=true`, `WISSAI_ENABLE_DOCS=false`, and the same
+  `WISSAI_PROXY_TOKEN`.
+- Confirm browser code calls same-origin `/health`, `/ready`, and `/api/v1/*` only.
+- Confirm direct Hugging Face `/api/v1/metadata` without token returns 403.
+- Confirm Vercel `/health`, `/api/v1/metadata`, and `/api/v1/replay` pass hosted smoke checks.
+- Confirm Supabase service-role keys, OpenAI keys, and database URLs are not configured in the
+  frontend unless a future server-side route deliberately requires them.
+- Confirm this is described as a zero-budget public review deployment, not a production SLA.
+
 ## Cloud Run Launch Checklist
 
 - Confirm `gcloud --version` succeeds.
@@ -96,7 +115,7 @@ Use this checklist before publishing a classroom deployment URL, GitHub release,
 - Confirm the Artifact Registry Docker repository exists before running deployment scripts.
 - Confirm `GCP_PROJECT_ID`, `GCP_REGION`, `ARTIFACT_REPOSITORY`, `BACKEND_SERVICE_NAME`,
   `FRONTEND_SERVICE_NAME`, `IMAGE_TAG`, `APP_ENV`, `WISSAI_MODE`, `LOG_LEVEL`,
-  `MAX_UPLOAD_ROWS`, and `DEMO_MAX_WINDOWS` are explicit.
+  `MAX_UPLOAD_ROWS`, `DEMO_MAX_WINDOWS`, and `WISSAI_PROXY_TOKEN` are explicit.
 - Confirm `CONFIRM_CLOUD_RUN_DEPLOY=YES` is set only after cost/resource approval.
 - Confirm image names follow
   `<region>-docker.pkg.dev/<project>/<repository>/<service>:<image-tag>`.
@@ -114,7 +133,9 @@ Use this checklist before publishing a classroom deployment URL, GitHub release,
 - Confirm `deploy/k8s/deployment-frontend.yaml` and `service-frontend.yaml` are present.
 - Confirm `python scripts/run_kind_smoke.py` passes when Docker, `kubectl`, and `kind` are
   available.
-- Confirm ingress routes `/` to the frontend and `/api/v1`, `/health`, and `/ready` to the API.
+- Confirm public ingress routes `/`, `/api/v1`, `/health`, and `/ready` to the frontend gateway.
+- Confirm real clusters provide `WISSAI_PROXY_TOKEN` from deployment secrets rather than the
+  checked-in local/kind fake token.
 - Confirm the manifests do not include `Secret`, `hostPath`, private data paths, or model paths.
 - Confirm production registry image names are substituted before using these manifests outside
   kind/local testing.

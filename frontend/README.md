@@ -22,14 +22,19 @@ Open `http://localhost:3000`.
 
 ## Configuration
 
-The browser UI calls the Next.js proxy at `/api/backend/...`. The proxy forwards to the FastAPI
-service configured by:
+The browser UI calls same-origin `/health`, `/ready`, and `/api/v1/*` routes. Next.js rewrites
+those requests to its server-side proxy at `/api/backend/...`. The proxy forwards to the FastAPI
+service configured by server-only environment variables:
 
 ```bash
 WISSAI_API_BASE_URL=http://localhost:8080
+WISSAI_PROXY_TOKEN=optional-for-local-required-in-production
+WISSAI_PROXY_MAX_BODY_BYTES=1000000
 ```
 
-If unset, the proxy defaults to `http://localhost:8080`.
+Do not use `NEXT_PUBLIC_` for the backend URL or proxy token. Vercel should set
+`WISSAI_API_BASE_URL` to the Hugging Face backend URL and set the same `WISSAI_PROXY_TOKEN` as the
+backend.
 
 The frontend does not load private EEG data or model artefacts. Replay mode uses the public API
 sample when no CSV text is supplied.

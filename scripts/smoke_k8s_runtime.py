@@ -7,12 +7,19 @@ import os
 import sys
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+SAMPLE_CSV_PATH = PROJECT_ROOT / "Data" / "sample" / "sample_eeg.csv"
 API_BASE_URL = os.getenv("WISSAI_K8S_API_BASE_URL", "http://127.0.0.1:18080")
 FRONTEND_BASE_URL = os.getenv("WISSAI_K8S_FRONTEND_BASE_URL", "http://127.0.0.1:13000")
+PROXY_TOKEN = os.getenv(
+    "WISSAI_K8S_PROXY_TOKEN",
+    os.getenv("WISSAI_PROXY_TOKEN", "local-k8s-proxy-token"),
+)
 TIMEOUT_SECONDS = 5
 WAIT_SECONDS = 90
 
@@ -23,8 +30,18 @@ class SmokeResult:
     detail: str
 
 
-def _request_json(url: str) -> dict[str, Any]:
-    request = Request(url, method="GET")
+def _request_json(
+    url: str,
+    *,
+    method: str = "GET",
+    payload: dict[str, Any] | None = None,
+    headers: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    body = None if payload is None else json.dumps(payload).encode("utf-8")
+    request_headers = dict(headers or {})
+    if body is not None:
+        request_headers.setdefault("Content-Type", "application/json")
+    request = Request(url, data=body, method=method, headers=request_headers)
     with urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310
         return json.loads(response.read().decode("utf-8"))
 
@@ -44,6 +61,15 @@ def _wait_for_json(url: str) -> dict[str, Any]:
             last_error = exc
             time.sleep(2)
     raise RuntimeError(f"Timed out waiting for {url}: {last_error}")
+
+
+def _request_status(url: str, *, headers: dict[str, str] | None = None) -> tuple[int, str]:
+    request = Request(url, method="GET", headers=headers or {})
+    try:
+        with urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310
+            return response.status, response.read().decode("utf-8", errors="replace")
+    except HTTPError as exc:
+        return exc.code, exc.read().decode("utf-8", errors="replace")
 
 
 def _wait_for_text(url: str) -> str:
@@ -73,10 +99,20 @@ def check_api_ready() -> SmokeResult:
 
 
 def check_api_metadata() -> SmokeResult:
-    payload = _wait_for_json(f"{API_BASE_URL}/api/v1/metadata")
+    rejected_status, rejected_body = _request_status(f"{API_BASE_URL}/api/v1/metadata")
+    if rejected_status != 403:
+        raise RuntimeError(
+            "API metadata without proxy token should be rejected, "
+            f"got {rejected_status}: {rejected_body}"
+        )
+
+    payload = _request_json(
+        f"{API_BASE_URL}/api/v1/metadata",
+        headers={"X-WissAI-Proxy-Token": PROXY_TOKEN},
+    )
     if "TP9" not in payload.get("supported_eeg_columns", []):
         raise RuntimeError("API metadata missing expected public EEG columns")
-    return SmokeResult("api metadata", "/api/v1/metadata returned public metadata")
+    return SmokeResult("api metadata", "direct no-token rejected; token request returned metadata")
 
 
 def check_frontend() -> SmokeResult:
@@ -87,10 +123,36 @@ def check_frontend() -> SmokeResult:
 
 
 def check_frontend_proxy() -> SmokeResult:
-    payload = _wait_for_json(f"{FRONTEND_BASE_URL}/api/backend/health")
+    payload = _wait_for_json(f"{FRONTEND_BASE_URL}/health")
     if payload.get("status") != "ok":
         raise RuntimeError(f"Unexpected frontend proxy health payload: {payload}")
-    return SmokeResult("frontend proxy", "/api/backend/health returned backend health")
+    metadata = _wait_for_json(f"{FRONTEND_BASE_URL}/api/v1/metadata")
+    if "TP9" not in metadata.get("supported_eeg_columns", []):
+        raise RuntimeError("Frontend proxy metadata missing expected public EEG columns")
+    return SmokeResult("frontend proxy", "/health and /api/v1/metadata reached backend")
+
+
+def check_frontend_replay() -> SmokeResult:
+    if not SAMPLE_CSV_PATH.is_file():
+        raise RuntimeError(f"Synthetic sample CSV is missing: {SAMPLE_CSV_PATH}")
+
+    payload = _request_json(
+        f"{FRONTEND_BASE_URL}/api/v1/replay",
+        method="POST",
+        payload={
+            "csv_text": SAMPLE_CSV_PATH.read_text(encoding="utf-8"),
+            "max_windows": 2,
+            "confidence_threshold": 0.4,
+        },
+    )
+    if payload.get("is_demo_predictor") is not True:
+        raise RuntimeError(f"Replay did not use demo predictor: {payload}")
+    events = payload.get("events", [])
+    if not events:
+        raise RuntimeError("Replay returned no event summaries")
+    if "TP9" in json.dumps(events):
+        raise RuntimeError("Replay response leaked raw EEG channel data")
+    return SmokeResult("frontend replay", f"{len(events)} public-safe event summaries returned")
 
 
 def run_smoke_checks() -> list[SmokeResult]:
@@ -100,6 +162,7 @@ def run_smoke_checks() -> list[SmokeResult]:
         check_api_metadata(),
         check_frontend(),
         check_frontend_proxy(),
+        check_frontend_replay(),
     ]
 
 

@@ -35,7 +35,10 @@ This checklist is a release gate, not a claim that every control is complete.
 - [x] Enforce a configurable public row limit with `MAX_UPLOAD_ROWS`.
 - [x] Return no raw EEG rows from replay responses.
 - [x] Keep public API mode free of private model artefact loading.
-- [ ] Add request size limits at the proxy/container platform.
+- [x] Route browser API calls through same-origin Next.js routes.
+- [x] Require `X-WissAI-Proxy-Token` for protected backend `/api/v1/*` calls in hosted mode.
+- [x] Keep backend URL and proxy token out of `NEXT_PUBLIC_` variables.
+- [x] Add request size limits at the Next.js proxy with `WISSAI_PROXY_MAX_BODY_BYTES`.
 - [ ] Add rate limiting before multi-user public deployment.
 - [ ] Add authentication and authorisation before private research mode.
 
@@ -57,11 +60,20 @@ This checklist is a release gate, not a claim that every control is complete.
 
 ## Managed Hosting Controls
 
+- [ ] Configure Vercel with server-only `WISSAI_API_BASE_URL`, `WISSAI_PROXY_TOKEN`,
+  `WISSAI_PROXY_MAX_BODY_BYTES`, and `NEXT_TELEMETRY_DISABLED`.
+- [ ] Configure Hugging Face with `WISSAI_REQUIRE_PROXY_TOKEN=true`,
+  `WISSAI_ENABLE_DOCS=false`, explicit `WISSAI_ALLOWED_ORIGINS`,
+  explicit `WISSAI_ALLOWED_HOSTS`, and the same `WISSAI_PROXY_TOKEN`.
+- [ ] Confirm direct protected Hugging Face `/api/v1/*` calls without the proxy token return 403.
+- [ ] Confirm frontend `/health`, `/api/v1/metadata`, and `/api/v1/replay` work through Vercel.
+- [ ] Keep Supabase service-role credentials, OpenAI keys, and database URLs backend-only.
 - [ ] Confirm `gcloud` is installed and authenticated before any Cloud Run deployment.
 - [ ] Confirm the target project, region, Artifact Registry repository, and service names.
 - [ ] Confirm Artifact Registry image names are explicit and commit/release tagged.
 - [ ] Confirm deployment scripts do not enable APIs or create paid resources automatically.
-- [ ] Confirm frontend `WISSAI_API_BASE_URL` points to the deployed backend URL.
+- [ ] Confirm frontend server-only `WISSAI_API_BASE_URL` points to the deployed backend URL.
+- [ ] Confirm Cloud Run deployments set the same `WISSAI_PROXY_TOKEN` on both services.
 - [ ] Confirm hosted smoke tests pass for backend health, readiness, metadata, frontend root,
   frontend backend proxy, and replay.
 - [ ] Keep GKE/Kubernetes as an advanced path; do not create a cluster without explicit approval.
@@ -79,7 +91,8 @@ This checklist is a release gate, not a claim that every control is complete.
 - [ ] `python scripts/smoke_platform_contract.py`
 - [ ] `python scripts/validate_k8s_manifests.py`
 - [ ] `python scripts/smoke_hosted_platform.py --backend-url "<backend-url>" --frontend-url
-  "<frontend-url>"` after hosted deployment.
+  "<frontend-url>"` after hosted deployment; this should verify direct protected backend calls are
+  rejected and frontend proxy calls succeed.
 - [ ] `docker build -t wissai-platform-api:ci .`
 - [ ] `docker build -f frontend/Dockerfile -t wissai-platform-frontend:ci frontend`
 - [ ] `docker compose config`

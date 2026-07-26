@@ -9,10 +9,9 @@ completed and smoke validation has passed.
 - Deployer/reviewer:
 - Git commit:
 - Branch:
-- Target platform: Google Cloud Run
-- GCP project:
-- GCP region:
-- Artifact Registry repository:
+- Target platform: Vercel + Hugging Face / Cloud Run / other:
+- Cloud project/region if applicable:
+- Artifact registry/repository if applicable:
 
 ## Services
 
@@ -34,7 +33,10 @@ completed and smoke validation has passed.
 - `LOG_LEVEL`:
 - `MAX_UPLOAD_ROWS`:
 - `DEMO_MAX_WINDOWS`:
-- Frontend `WISSAI_API_BASE_URL`:
+- Frontend server-only `WISSAI_API_BASE_URL`:
+- `WISSAI_REQUIRE_PROXY_TOKEN`:
+- `WISSAI_ENABLE_DOCS`:
+- Proxy token configured on both services without recording its value:
 
 ## Smoke Test Results
 
@@ -48,10 +50,11 @@ Results:
 
 - Backend `/health`:
 - Backend `/ready`:
-- Backend `/api/v1/metadata`:
+- Backend `/api/v1/metadata` direct without token:
 - Frontend `/`:
-- Frontend `/api/backend/health`:
-- Replay through backend/frontend proxy:
+- Frontend `/health`:
+- Frontend `/api/v1/metadata`:
+- Replay through frontend proxy:
 - Raw EEG response check:
 
 ## Known Limitations

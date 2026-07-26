@@ -62,11 +62,12 @@ Implemented component directories:
 - `/api/v1/validate-csv` and `/api/v1/window` are documented in API Docs and
   remain ready for later CSV validation UI.
 
-The frontend browser calls `/api/backend/...`. The Next.js route
-`src/app/api/backend/[...path]/route.ts` forwards requests to the FastAPI
-service configured by `WISSAI_API_BASE_URL`, defaulting to
-`http://localhost:8080`. This avoids requiring browser CORS changes in the
-FastAPI backend.
+The frontend browser calls same-origin `/health`, `/ready`, and `/api/v1/*`
+routes. `next.config.mjs` rewrites those paths to the Next.js route
+`src/app/api/backend/[...path]/route.ts`, which forwards requests to the
+FastAPI service configured by server-only `WISSAI_API_BASE_URL` and
+`WISSAI_PROXY_TOKEN`. This keeps the backend URL and proxy token out of browser
+source.
 
 ## CI Validation
 
@@ -109,7 +110,8 @@ The frontend deployment foundation includes:
 - `frontend/.dockerignore`: excludes host dependencies, build output, local
   environment files, coverage, and caches.
 - `docker-compose.yml`: `wissai-frontend` on port `3000`, wired to
-  `wissai-api` with `WISSAI_API_BASE_URL=http://wissai-api:8080`.
+  `wissai-api` with server-only `WISSAI_API_BASE_URL=http://wissai-api:8080`
+  and the shared local/CI `WISSAI_PROXY_TOKEN`.
 - `deploy/k8s/deployment-frontend.yaml` and `service-frontend.yaml`: frontend
   Kubernetes blueprint with probes, non-root settings, resource constraints,
   and in-cluster backend URL wiring.

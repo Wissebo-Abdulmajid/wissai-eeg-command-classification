@@ -16,6 +16,7 @@ from backend.schemas import (
     WindowRequest,
     WindowResponse,
 )
+from backend.security import configure_security
 from backend.services import (
     create_window_summary,
     metadata_response,
@@ -35,7 +36,10 @@ app = FastAPI(
         "Public classroom API for WissAI EEG CSV validation, replay simulation, "
         "and teaching content. No private EEG data or model artefacts are loaded."
     ),
+    docs_url="/docs" if settings.enable_docs else None,
+    redoc_url="/redoc" if settings.enable_docs else None,
 )
+configure_security(app)
 
 
 @app.get("/health", response_model=HealthResponse)

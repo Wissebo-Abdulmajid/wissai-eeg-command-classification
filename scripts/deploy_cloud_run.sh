@@ -19,6 +19,7 @@ set -euo pipefail
 #   LOG_LEVEL
 #   MAX_UPLOAD_ROWS
 #   DEMO_MAX_WINDOWS
+#   WISSAI_PROXY_TOKEN
 #   CONFIRM_CLOUD_RUN_DEPLOY=YES
 #
 # Example values:
@@ -33,6 +34,7 @@ set -euo pipefail
 #   export LOG_LEVEL="INFO"
 #   export MAX_UPLOAD_ROWS="5000"
 #   export DEMO_MAX_WINDOWS="25"
+#   export WISSAI_PROXY_TOKEN="<shared-random-proxy-token>"
 #   export CONFIRM_CLOUD_RUN_DEPLOY="YES"
 #
 # If APIs or the Artifact Registry repository are missing, run the required
@@ -66,6 +68,7 @@ required_env_vars=(
   LOG_LEVEL
   MAX_UPLOAD_ROWS
   DEMO_MAX_WINDOWS
+  WISSAI_PROXY_TOKEN
   CONFIRM_CLOUD_RUN_DEPLOY
 )
 
@@ -123,7 +126,7 @@ docker push "${backend_image}"
 echo "Pushing frontend image..."
 docker push "${frontend_image}"
 
-backend_env_vars="APP_ENV=${APP_ENV},WISSAI_MODE=${WISSAI_MODE},LOG_LEVEL=${LOG_LEVEL},MAX_UPLOAD_ROWS=${MAX_UPLOAD_ROWS},DEMO_MAX_WINDOWS=${DEMO_MAX_WINDOWS}"
+backend_env_vars="APP_ENV=${APP_ENV},WISSAI_MODE=${WISSAI_MODE},LOG_LEVEL=${LOG_LEVEL},MAX_UPLOAD_ROWS=${MAX_UPLOAD_ROWS},DEMO_MAX_WINDOWS=${DEMO_MAX_WINDOWS},WISSAI_REQUIRE_PROXY_TOKEN=true,WISSAI_ENABLE_DOCS=false,WISSAI_ALLOWED_HOSTS=*.run.app,WISSAI_PROXY_TOKEN=${WISSAI_PROXY_TOKEN}"
 
 echo "Deploying backend Cloud Run service: ${BACKEND_SERVICE_NAME}"
 gcloud run deploy "${BACKEND_SERVICE_NAME}" \
@@ -147,7 +150,7 @@ if [[ -z "${backend_url}" ]]; then
   exit 1
 fi
 
-frontend_env_vars="WISSAI_API_BASE_URL=${backend_url},NODE_ENV=production"
+frontend_env_vars="WISSAI_API_BASE_URL=${backend_url},WISSAI_PROXY_TOKEN=${WISSAI_PROXY_TOKEN},WISSAI_PROXY_MAX_BODY_BYTES=1000000,NODE_ENV=production,NEXT_TELEMETRY_DISABLED=1"
 
 echo "Deploying frontend Cloud Run service: ${FRONTEND_SERVICE_NAME}"
 gcloud run deploy "${FRONTEND_SERVICE_NAME}" \

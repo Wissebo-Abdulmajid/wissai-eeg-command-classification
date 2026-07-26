@@ -39,17 +39,35 @@ def _request_json(
     *,
     method: str = "GET",
     payload: dict[str, Any] | None = None,
+    headers: dict[str, str] | None = None,
     timeout_seconds: int,
 ) -> dict[str, Any]:
     body = None if payload is None else json.dumps(payload).encode("utf-8")
+    request_headers = dict(headers or {})
+    if body is not None:
+        request_headers.setdefault("Content-Type", "application/json")
     request = Request(
         urljoin(base_url, path.lstrip("/")),
         data=body,
         method=method,
-        headers={"Content-Type": "application/json"} if body is not None else {},
+        headers=request_headers,
     )
     with urlopen(request, timeout=timeout_seconds) as response:  # noqa: S310
         return json.loads(response.read().decode("utf-8"))
+
+
+def _request_status(
+    base_url: str,
+    path: str,
+    *,
+    timeout_seconds: int,
+) -> tuple[int, str]:
+    request = Request(urljoin(base_url, path.lstrip("/")), method="GET")
+    try:
+        with urlopen(request, timeout=timeout_seconds) as response:  # noqa: S310
+            return response.status, response.read().decode("utf-8", errors="replace")
+    except HTTPError as exc:
+        return exc.code, exc.read().decode("utf-8", errors="replace")
 
 
 def _request_text(base_url: str, path: str, *, timeout_seconds: int) -> str:
@@ -169,6 +187,24 @@ def check_backend_metadata(
     return SmokeResult("backend /api/v1/metadata", f"{len(columns)} EEG columns reported")
 
 
+def check_backend_protected_api_rejects_direct(
+    backend_url: str,
+    *,
+    timeout_seconds: int,
+) -> SmokeResult:
+    status, body = _request_status(
+        backend_url,
+        "/api/v1/metadata",
+        timeout_seconds=timeout_seconds,
+    )
+    if status != 403:
+        raise RuntimeError(
+            "Direct backend /api/v1/metadata without proxy token should be rejected, "
+            f"got {status}: {body}"
+        )
+    return SmokeResult("backend protected API", "direct no-token metadata returned 403")
+
+
 def check_frontend_root(
     frontend_url: str,
     *,
@@ -192,19 +228,28 @@ def check_frontend_proxy(
     timeout_seconds: int,
     wait_seconds: int,
 ) -> SmokeResult:
-    payload = _wait_for_json(
+    health_payload = _wait_for_json(
         frontend_url,
-        "/api/backend/health",
+        "/health",
         timeout_seconds=timeout_seconds,
         wait_seconds=wait_seconds,
     )
-    if payload.get("status") != "ok":
-        raise RuntimeError(f"Unexpected frontend proxy health payload: {payload}")
-    return SmokeResult("frontend /api/backend/health", "proxy reached backend")
+    if health_payload.get("status") != "ok":
+        raise RuntimeError(f"Unexpected frontend proxy health payload: {health_payload}")
+
+    metadata_payload = _wait_for_json(
+        frontend_url,
+        "/api/v1/metadata",
+        timeout_seconds=timeout_seconds,
+        wait_seconds=wait_seconds,
+    )
+    columns = metadata_payload.get("supported_eeg_columns", [])
+    if "TP9" not in columns:
+        raise RuntimeError(f"Frontend proxy metadata missing EEG columns: {metadata_payload}")
+    return SmokeResult("frontend proxy", "/health and /api/v1/metadata reached backend")
 
 
 def check_replay(
-    backend_url: str,
     frontend_url: str,
     *,
     timeout_seconds: int,
@@ -218,21 +263,9 @@ def check_replay(
         "confidence_threshold": 0.4,
     }
 
-    backend_payload = _post_json(
-        backend_url,
-        "/api/v1/replay",
-        replay_payload,
-        timeout_seconds=timeout_seconds,
-    )
-    if backend_payload.get("is_demo_predictor") is not True:
-        raise RuntimeError(f"Backend replay did not use demo predictor: {backend_payload}")
-    if not backend_payload.get("events"):
-        raise RuntimeError("Backend replay returned no event summaries")
-    _assert_no_raw_eeg(backend_payload)
-
     frontend_payload = _post_json(
         frontend_url,
-        "/api/backend/api/v1/replay",
+        "/api/v1/replay",
         replay_payload,
         timeout_seconds=timeout_seconds,
     )
@@ -252,21 +285,17 @@ def run_smoke_checks(
     *,
     timeout_seconds: int,
     wait_seconds: int,
+    expect_backend_proxy_gate: bool,
 ) -> list[SmokeResult]:
     backend_base_url = _normalise_base_url(backend_url)
     frontend_base_url = _normalise_base_url(frontend_url)
-    return [
+    results = [
         check_backend_health(
             backend_base_url,
             timeout_seconds=timeout_seconds,
             wait_seconds=wait_seconds,
         ),
         check_backend_ready(
-            backend_base_url,
-            timeout_seconds=timeout_seconds,
-            wait_seconds=wait_seconds,
-        ),
-        check_backend_metadata(
             backend_base_url,
             timeout_seconds=timeout_seconds,
             wait_seconds=wait_seconds,
@@ -282,11 +311,30 @@ def run_smoke_checks(
             wait_seconds=wait_seconds,
         ),
         check_replay(
-            backend_base_url,
             frontend_base_url,
             timeout_seconds=timeout_seconds,
         ),
     ]
+
+    if expect_backend_proxy_gate:
+        results.insert(
+            2,
+            check_backend_protected_api_rejects_direct(
+                backend_base_url,
+                timeout_seconds=timeout_seconds,
+            ),
+        )
+    else:
+        results.insert(
+            2,
+            check_backend_metadata(
+                backend_base_url,
+                timeout_seconds=timeout_seconds,
+                wait_seconds=wait_seconds,
+            ),
+        )
+
+    return results
 
 
 def parse_args() -> argparse.Namespace:
@@ -297,6 +345,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--frontend-url", required=True, help="Hosted Next.js frontend base URL.")
     parser.add_argument("--timeout-seconds", type=int, default=10)
     parser.add_argument("--wait-seconds", type=int, default=120)
+    parser.add_argument(
+        "--allow-direct-backend-api",
+        action="store_true",
+        help="Use only for legacy/local deployments where protected backend routes are not gated.",
+    )
     return parser.parse_args()
 
 
@@ -308,6 +361,7 @@ def main() -> int:
             frontend_url=args.frontend_url,
             timeout_seconds=args.timeout_seconds,
             wait_seconds=args.wait_seconds,
+            expect_backend_proxy_gate=not args.allow_direct_backend_api,
         )
     except Exception as exc:  # noqa: BLE001
         print(f"[FAIL] hosted platform smoke check failed: {exc}", file=sys.stderr)

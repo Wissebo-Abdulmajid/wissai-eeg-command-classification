@@ -38,6 +38,13 @@ spec:
           env:
             - name: WISSAI_API_BASE_URL
               value: http://wissai-api.wissai.svc.cluster.local:8080
+            - name: WISSAI_PROXY_TOKEN
+              valueFrom:
+                configMapKeyRef:
+                  name: wissai-api-config
+                  key: WISSAI_PROXY_TOKEN
+            - name: WISSAI_PROXY_MAX_BODY_BYTES
+              value: "1000000"
             - name: NODE_ENV
               value: production
             - name: NEXT_TELEMETRY_DISABLED

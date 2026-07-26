@@ -15,7 +15,8 @@ production reliability.
 - Frontend health probes: `/` for liveness and readiness.
 - Frontend-to-API URL:
   `http://wissai-api.wissai.svc.cluster.local:8080`.
-- No Kubernetes `Secret` objects.
+- A clearly fake `local-k8s-proxy-token` in the ConfigMap for kind/CI smoke validation only.
+- No Kubernetes `Secret` objects are tracked in the public repository.
 - No raw EEG, private data, or private model mounts.
 - Ephemeral `/tmp` `emptyDir` mounts support read-only root filesystems without
   storing private data.
@@ -55,10 +56,11 @@ kubectl apply -f deploy/k8s/ingress-example.yaml
 
 ## Routing Strategy
 
-The ingress example routes `/` to the Next.js frontend. Direct backend API
-access is routed at `/api/v1`, with `/health` and `/ready` also routed to the
-API service. The frontend's internal `/api/backend/*` proxy remains handled by
-Next.js and forwards to `WISSAI_API_BASE_URL`.
+The ingress example routes `/`, `/api/v1`, `/health`, and `/ready` to the
+Next.js frontend gateway. The frontend's internal `/api/backend/*` proxy remains
+handled by Next.js and forwards to `WISSAI_API_BASE_URL` with
+`X-WissAI-Proxy-Token`. Direct backend service access is for internal service
+traffic, probes, and port-forwarded smoke checks.
 
 ## Validation
 
@@ -90,14 +92,16 @@ Cleanup:
 kind delete cluster --name wissai-runtime-smoke
 ```
 
-The validator checks required files, namespace consistency, absence of secrets
-and `hostPath` volumes, absence of private data/model paths, API and frontend
-services, probes, resource constraints, container ports, and frontend API
-environment wiring.
+The validator checks required files, namespace consistency, absence of tracked
+Secrets and `hostPath` volumes, absence of private data/model paths, API and
+frontend services, probes, resource constraints, container ports, frontend API
+environment wiring, and the local/kind proxy-token wiring.
 
 ## Real Cluster Work Still Required
 
 Before deploying to an actual cluster, an institution or platform owner should
 define image registry policy, ingress/TLS configuration, authentication,
 authorisation, rate limiting, audit logging, network policy, secrets management,
-backups, monitoring, incident response, and data/model governance.
+backups, monitoring, incident response, and data/model governance. Real clusters
+must provide `WISSAI_PROXY_TOKEN` through deployment secrets rather than relying
+on the checked-in local/kind token.

@@ -8,6 +8,11 @@ services:
       LOG_LEVEL: INFO
       MAX_UPLOAD_ROWS: "5000"
       DEMO_MAX_WINDOWS: "25"
+      WISSAI_REQUIRE_PROXY_TOKEN: "true"
+      WISSAI_ENABLE_DOCS: "false"
+      WISSAI_ALLOWED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+      WISSAI_ALLOWED_HOSTS: localhost,127.0.0.1,wissai-api
+      WISSAI_PROXY_TOKEN: local-compose-proxy-token
     ports:
       - "8080:8080"
     healthcheck:
@@ -27,7 +32,10 @@ services:
         condition: service_healthy
     environment:
       WISSAI_API_BASE_URL: http://wissai-api:8080
+      WISSAI_PROXY_TOKEN: local-compose-proxy-token
+      WISSAI_PROXY_MAX_BODY_BYTES: "1000000"
       NODE_ENV: production
+      NEXT_TELEMETRY_DISABLED: "1"
     ports:
       - "3000:3000"
     healthcheck:

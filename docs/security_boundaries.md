@@ -17,6 +17,12 @@ Public classroom mode is the current public-safe release boundary.
 - Should reject or limit inputs that exceed public row and schema constraints.
 - Should return summaries and events without exposing raw EEG rows in replay
   responses.
+- Uses Vercel as the public frontend gateway for the zero-budget review path.
+- Keeps browser calls same-origin through `/health`, `/ready`, and `/api/v1/*`.
+- Uses the Next.js server proxy to call the Hugging Face backend with
+  `X-WissAI-Proxy-Token`.
+- Rejects direct protected Hugging Face `/api/v1/*` calls when the proxy token
+  is missing or wrong.
 
 ## Private Research Mode
 
@@ -29,6 +35,11 @@ Private research mode is a later, controlled deployment boundary.
 - Requires provenance, checksums, retention rules, access logging, and a private
   deployment runbook.
 - Requires secrets management outside the repository.
+- Requires Supabase service-role keys, OpenAI keys, and database URLs to remain
+  backend-only unless a future reviewed server-side route deliberately uses
+  them.
+- Allows Supabase anon/publishable keys in browser code only after Row Level
+  Security is designed, enabled, and reviewed.
 - Should separate public classroom resources from private datasets, model
   registries, and experiment outputs.
 

@@ -23,9 +23,11 @@ from backend.schemas import ReplayResponse  # noqa: E402
 from wissai.data_schema import validate_eeg_dataframe  # noqa: E402
 
 FRONTEND_PACKAGE_PATH = PROJECT_ROOT / "frontend" / "package.json"
+FRONTEND_NEXT_CONFIG_PATH = PROJECT_ROOT / "frontend" / "next.config.mjs"
 FRONTEND_PROXY_ROUTE_PATH = (
     PROJECT_ROOT / "frontend" / "src" / "app" / "api" / "backend" / "[...path]" / "route.ts"
 )
+FRONTEND_API_CLIENT_PATH = PROJECT_ROOT / "frontend" / "src" / "lib" / "api.ts"
 SAMPLE_CSV_PATH = PROJECT_ROOT / "Data" / "sample" / "sample_eeg.csv"
 
 REQUIRED_FRONTEND_SCRIPTS = ("dev", "build", "start", "lint", "typecheck")
@@ -100,10 +102,59 @@ def check_frontend_proxy_route(route_path: Path = FRONTEND_PROXY_ROUTE_PATH) -> 
 
     _assert_ok(route_path.is_file(), f"Frontend backend proxy route is missing: {route_path}")
     route_source = route_path.read_text(encoding="utf-8")
-    expected_markers = ("WISSAI_API_BASE_URL", "GET", "POST", 'cache: "no-store"')
+    expected_markers = (
+        'runtime = "nodejs"',
+        'dynamic = "force-dynamic"',
+        "WISSAI_API_BASE_URL",
+        "WISSAI_PROXY_TOKEN",
+        "X-WissAI-Proxy-Token",
+        "X-WissAI-Proxy-Version",
+        "GET",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE",
+        "OPTIONS",
+        'cache: "no-store"',
+    )
     missing_markers = [marker for marker in expected_markers if marker not in route_source]
     _assert_ok(not missing_markers, f"Frontend proxy route missing markers: {missing_markers}")
     return ContractResult("frontend proxy", "Next.js /api/backend catch-all route is present")
+
+
+def check_frontend_rewrites(config_path: Path = FRONTEND_NEXT_CONFIG_PATH) -> ContractResult:
+    """Confirm public same-origin routes rewrite to the server-side backend proxy."""
+
+    _assert_ok(config_path.is_file(), f"Next.js config is missing: {config_path}")
+    config_source = config_path.read_text(encoding="utf-8")
+    expected_markers = (
+        "reactStrictMode: true",
+        "poweredByHeader: false",
+        "/api/v1/:path*",
+        "/api/backend/api/v1/:path*",
+        "/health",
+        "/api/backend/health",
+        "/ready",
+        "/api/backend/ready",
+    )
+    missing_markers = [marker for marker in expected_markers if marker not in config_source]
+    _assert_ok(not missing_markers, f"Next.js config missing markers: {missing_markers}")
+    return ContractResult("frontend rewrites", "same-origin API routes rewrite through proxy")
+
+
+def check_browser_api_client(api_client_path: Path = FRONTEND_API_CLIENT_PATH) -> ContractResult:
+    """Confirm browser code calls same-origin API routes instead of backend URLs."""
+
+    _assert_ok(api_client_path.is_file(), f"Frontend API client is missing: {api_client_path}")
+    api_source = api_client_path.read_text(encoding="utf-8")
+    forbidden_markers = ("NEXT_PUBLIC_WISSAI_API_BASE_URL", "NEXT_PUBLIC_WISSAI_BACKEND")
+    present_forbidden = [marker for marker in forbidden_markers if marker in api_source]
+    _assert_ok(
+        not present_forbidden,
+        f"Frontend API client exposes backend config markers: {present_forbidden}",
+    )
+    _assert_ok("fetch(path" in api_source, "Frontend API client must call same-origin paths")
+    return ContractResult("browser API client", "browser calls same-origin API routes")
 
 
 def check_public_sample(sample_path: Path = SAMPLE_CSV_PATH) -> ContractResult:
@@ -124,6 +175,8 @@ def run_contract_checks() -> list[ContractResult]:
         check_replay_contract(),
         check_frontend_package_scripts(),
         check_frontend_proxy_route(),
+        check_frontend_rewrites(),
+        check_browser_api_client(),
         check_public_sample(),
     ]
 

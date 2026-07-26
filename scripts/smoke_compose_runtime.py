@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 from dataclasses import dataclass
@@ -16,6 +17,7 @@ SAMPLE_CSV_PATH = PROJECT_ROOT / "Data" / "sample" / "sample_eeg.csv"
 
 BACKEND_BASE_URL = "http://localhost:8080"
 FRONTEND_BASE_URL = "http://localhost:3000"
+PROXY_TOKEN = os.getenv("WISSAI_PROXY_TOKEN", "local-compose-proxy-token")
 TIMEOUT_SECONDS = 5
 WAIT_SECONDS = 90
 
@@ -31,13 +33,17 @@ def _request_json(
     *,
     method: str = "GET",
     payload: dict[str, Any] | None = None,
+    headers: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     body = None if payload is None else json.dumps(payload).encode("utf-8")
+    request_headers = dict(headers or {})
+    if body is not None:
+        request_headers.setdefault("Content-Type", "application/json")
     request = Request(
         url,
         data=body,
         method=method,
-        headers={"Content-Type": "application/json"} if body is not None else {},
+        headers=request_headers,
     )
     with urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310
         return json.loads(response.read().decode("utf-8"))
@@ -58,6 +64,15 @@ def _wait_for_json(url: str) -> dict[str, Any]:
             last_error = exc
             time.sleep(2)
     raise RuntimeError(f"Timed out waiting for {url}: {last_error}")
+
+
+def _request_status(url: str, *, headers: dict[str, str] | None = None) -> tuple[int, str]:
+    request = Request(url, method="GET", headers=headers or {})
+    try:
+        with urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310
+            return response.status, response.read().decode("utf-8", errors="replace")
+    except HTTPError as exc:
+        return exc.code, exc.read().decode("utf-8", errors="replace")
 
 
 def _wait_for_text(url: str) -> str:
@@ -87,11 +102,24 @@ def check_backend_ready() -> SmokeResult:
 
 
 def check_backend_metadata() -> SmokeResult:
-    payload = _wait_for_json(f"{BACKEND_BASE_URL}/api/v1/metadata")
+    rejected_status, rejected_body = _request_status(f"{BACKEND_BASE_URL}/api/v1/metadata")
+    if rejected_status != 403:
+        raise RuntimeError(
+            "Backend metadata without proxy token should be rejected, "
+            f"got {rejected_status}: {rejected_body}"
+        )
+
+    payload = _request_json(
+        f"{BACKEND_BASE_URL}/api/v1/metadata",
+        headers={"X-WissAI-Proxy-Token": PROXY_TOKEN},
+    )
     columns = payload.get("supported_eeg_columns", [])
     if "TP9" not in columns:
         raise RuntimeError("Backend metadata missing expected public EEG columns")
-    return SmokeResult("backend metadata", f"{len(columns)} EEG columns reported")
+    return SmokeResult(
+        "backend metadata",
+        f"direct no-token rejected; {len(columns)} EEG columns reported with proxy token",
+    )
 
 
 def check_frontend() -> SmokeResult:
@@ -102,10 +130,13 @@ def check_frontend() -> SmokeResult:
 
 
 def check_frontend_proxy() -> SmokeResult:
-    payload = _wait_for_json(f"{FRONTEND_BASE_URL}/api/backend/health")
+    payload = _wait_for_json(f"{FRONTEND_BASE_URL}/health")
     if payload.get("status") != "ok":
         raise RuntimeError(f"Unexpected frontend proxy health payload: {payload}")
-    return SmokeResult("frontend proxy", "/api/backend/health returned backend health")
+    metadata = _wait_for_json(f"{FRONTEND_BASE_URL}/api/v1/metadata")
+    if "TP9" not in metadata.get("supported_eeg_columns", []):
+        raise RuntimeError("Frontend proxy metadata missing expected public EEG columns")
+    return SmokeResult("frontend proxy", "/health and /api/v1/metadata reached backend")
 
 
 def check_replay_endpoint() -> SmokeResult:
@@ -113,7 +144,7 @@ def check_replay_endpoint() -> SmokeResult:
         raise RuntimeError(f"Synthetic sample CSV is missing: {SAMPLE_CSV_PATH}")
     sample_text = SAMPLE_CSV_PATH.read_text(encoding="utf-8")
     payload = _request_json(
-        f"{FRONTEND_BASE_URL}/api/backend/api/v1/replay",
+        f"{FRONTEND_BASE_URL}/api/v1/replay",
         method="POST",
         payload={
             "csv_text": sample_text,

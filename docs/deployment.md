@@ -2,9 +2,10 @@
 
 WissAI has three public deployment surfaces today: a FastAPI backend, a
 Next.js frontend, and an optional Streamlit classroom dashboard for teaching
-and research inspection. The backend and frontend can be deployed together by
-local source commands, Docker Compose, Kubernetes blueprints, or managed
-container services.
+and research inspection. The selected zero-budget public review route is
+Vercel for the frontend gateway and a Hugging Face Docker Space for the
+public-safe FastAPI backend. Docker Compose, Kubernetes, and Cloud Run remain
+professional advanced deployment paths.
 
 This deployment is educational. It is not a medical, clinical, assistive, emergency, live hardware,
 or production reliability claim.
@@ -34,11 +35,12 @@ The API service is the serious deployment foundation for:
 
 ## Next.js Frontend Deployment Purpose
 
-The frontend service is the public platform interface for:
+The frontend service is the public platform gateway for:
 
 - Classroom Studio, Research Workbench, replay, governance, and API docs pages;
+- browser calls to same-origin `/health`, `/ready`, and `/api/v1/*` routes;
 - server-side proxying from `/api/backend/*` to the FastAPI backend;
-- avoiding browser CORS changes by using `WISSAI_API_BASE_URL`;
+- keeping `WISSAI_API_BASE_URL` and `WISSAI_PROXY_TOKEN` server-only;
 - deployment as a standalone Next.js container on port `3000`.
 
 ## Deployment Tiers
@@ -55,15 +57,28 @@ Use Docker or `docker compose` to run the public FastAPI backend and Next.js
 frontend together, with the optional Streamlit teaching profile when needed.
 This path is runtime-tested locally and in CI with HTTP smoke checks.
 
-### 3. Managed Container Deployment
+### 3. Zero-Budget Public Review Deployment
+
+Use Vercel for the public Next.js gateway and Hugging Face Spaces for the
+public-safe FastAPI backend. The browser must call the Vercel domain only:
+`/health`, `/ready`, and `/api/v1/*`. Next.js rewrites those paths to its
+server-side proxy and forwards to the Hugging Face backend with
+`X-WissAI-Proxy-Token`.
+
+The Hugging Face backend should leave `/health` and `/ready` public while
+rejecting direct protected `/api/v1/*` calls that do not include the approved
+proxy token. This is a zero-budget public review deployment with
+enterprise-style boundaries; it is not a production SLA.
+
+### 4. Managed Container Deployment
 
 Cloud Run or an institutional container host can run separate public backend
 and frontend container services without requiring Kubernetes. The frontend
-service must set `WISSAI_API_BASE_URL` to the backend service URL. This is the
-preferred simple hosted target for the public classroom release once normal
-release gates pass.
+service must set server-only `WISSAI_API_BASE_URL` and `WISSAI_PROXY_TOKEN`.
+Cloud Run is an advanced managed path, not the selected zero-budget launch
+target.
 
-### 4. Kubernetes Deployment Blueprint
+### 5. Kubernetes Deployment Blueprint
 
 `deploy/k8s/` contains Kubernetes scaffolding for teams that need a cluster
 deployment reference. The manifests are applied to a real kind cluster in CI and
@@ -75,13 +90,13 @@ and Service, Next.js Deployment and Service, provider-specific Ingress
 placeholder, and optional HPA example. It intentionally does not mount private
 data, private models, raw EEG, or secrets.
 
-### 5. Private Research Deployment Later
+### 6. Private Research Deployment Later
 
 Private research deployment may include approved private EEG data or model
 artefacts only after separate approval, provenance review, security design, and
 institutional controls. This public repository does not include those artefacts.
 
-### 6. Future Live BCI Deployment Later
+### 7. Future Live BCI Deployment Later
 
 Future live BCI or device-adapter deployment requires a separate safety,
 authentication, authorisation, observability, rejection-policy, and operational
@@ -143,12 +158,14 @@ Run the frontend:
 ```bash
 cd frontend
 npm ci
+export WISSAI_API_BASE_URL="http://localhost:8080"
 npm run dev
 ```
 
-The frontend opens at `http://localhost:3000` and proxies backend calls through
-`/api/backend/*`. Set `WISSAI_API_BASE_URL` only when the backend is not at
-`http://localhost:8080`.
+The frontend opens at `http://localhost:3000`. Browser code calls same-origin
+`/health`, `/ready`, and `/api/v1/*`; Next.js rewrites those requests to
+`/api/backend/*` and forwards them server-side. `WISSAI_PROXY_TOKEN` is
+optional in local development and required when `NODE_ENV=production`.
 
 Run the optional Streamlit teaching interface:
 
@@ -188,7 +205,9 @@ docker compose up --build -d wissai-api wissai-frontend
 
 The API listens on `http://localhost:8080`; the frontend listens on
 `http://localhost:3000`; the frontend container receives
-`WISSAI_API_BASE_URL=http://wissai-api:8080`.
+`WISSAI_API_BASE_URL=http://wissai-api:8080`. Compose also sets
+`WISSAI_REQUIRE_PROXY_TOKEN=true` and a clearly fake local proxy token shared
+between the backend and frontend for runtime smoke validation.
 
 Run the Compose runtime smoke check:
 
@@ -244,6 +263,11 @@ ConfigMap, deployments, and services, waits for both rollouts, port-forwards the
 API to `127.0.0.1:18080` and frontend to `127.0.0.1:13000`, and runs
 `python scripts/smoke_k8s_runtime.py`.
 
+The checked-in Kubernetes ConfigMap uses the clearly fake
+`local-k8s-proxy-token` only for local kind/CI runtime validation. Real
+clusters should provide `WISSAI_PROXY_TOKEN` from the deployment platform's
+secret manager or a Kubernetes Secret created outside the public repository.
+
 Keep the test cluster for debugging:
 
 ```bash
@@ -271,29 +295,84 @@ kubectl apply -f deploy/k8s/ingress-example.yaml
 ```
 
 The example ingress routes `/` to the frontend and `/api/v1`, `/health`, and
-`/ready` to the backend. The frontend's internal `/api/backend/*` proxy remains
-handled by Next.js.
+`/ready` to the frontend gateway for public traffic unless a platform owner
+deliberately exposes direct backend health checks. The frontend's internal
+`/api/backend/*` proxy remains handled by Next.js.
 
-## Managed Container Deployment
+## Vercel And Hugging Face Public Review Deployment
+
+Use this path for the current zero-budget public review deployment.
+
+Vercel frontend server-side variables:
+
+```bash
+WISSAI_API_BASE_URL="https://your-hugging-face-space.hf.space"
+WISSAI_PROXY_TOKEN="<same-random-token-as-backend>"
+WISSAI_PROXY_MAX_BODY_BYTES="1000000"
+NEXT_TELEMETRY_DISABLED="1"
+```
+
+Hugging Face backend variables:
+
+```bash
+APP_ENV="production"
+LOG_LEVEL="INFO"
+WISSAI_MODE="public_classroom"
+WISSAI_PROJECT_ROOT="/home/user/app"
+MAX_UPLOAD_ROWS="5000"
+DEMO_MAX_WINDOWS="100"
+WISSAI_REQUIRE_PROXY_TOKEN="true"
+WISSAI_ENABLE_DOCS="false"
+WISSAI_ALLOWED_ORIGINS="https://your-vercel-domain.vercel.app"
+WISSAI_ALLOWED_HOSTS="localhost,127.0.0.1,*.hf.space,your-space-name.hf.space"
+WISSAI_PROXY_TOKEN="<same-random-token-as-frontend>"
+```
+
+Do not use `NEXT_PUBLIC_` for the backend URL, proxy token, Supabase privileged
+keys, OpenAI keys, or database credentials. Supabase service-role credentials
+and `DATABASE_URL` are backend-only. Supabase anon/publishable keys may be
+frontend-visible only after Row Level Security is designed, enabled, and
+reviewed. OpenAI keys must remain backend-only unless a future server-side
+Next.js route is deliberately introduced and reviewed.
+
+Hosted smoke validation for this path should confirm:
+
+- backend `/health` direct returns 200;
+- backend `/ready` direct returns 200;
+- backend `/api/v1/metadata` direct without token returns 403;
+- frontend `/health` returns 200 through the Vercel proxy;
+- frontend `/api/v1/metadata` returns 200 through the Vercel proxy;
+- frontend `/api/v1/replay` works and returns no raw EEG rows.
+
+```bash
+python scripts/smoke_hosted_platform.py --backend-url "<real-backend-url>" --frontend-url "<real-frontend-url>"
+```
+
+Do not document a hosted URL until it exists and passes the hosted smoke check.
+
+## Advanced Managed Container Deployment
 
 Use two services:
 
 - Backend service: build from root `Dockerfile`, expose port `8080`.
 - Frontend service: build from `frontend/Dockerfile`, expose port `3000`, set
-  `WISSAI_API_BASE_URL` to the backend service URL.
+  server-only `WISSAI_API_BASE_URL` to the backend service URL, and set the
+  same `WISSAI_PROXY_TOKEN` on both services.
 - Replace local Kubernetes image names (`wissai-platform:latest` and
   `wissai-frontend:latest`) with real registry image references before applying
   manifests to an external cluster.
 
 Safe public variables are listed in `.env.example`. Do not place secrets,
-private model paths, raw EEG paths, tokens, or credentials in tracked files.
+private model paths, raw EEG paths, real deployment tokens, or credentials in
+tracked files.
 No hosted production URL is documented until a deployment is actually created
 and verified.
 
 ### Google Cloud Run Launch Path
 
-Cloud Run is the primary managed hosting target for M11D. The launch package
-uses:
+Cloud Run remains the advanced managed container launch path. The current
+zero-budget public review path is Vercel plus Hugging Face, but the Cloud Run
+package still supports:
 
 - one public backend Cloud Run service;
 - one public frontend Cloud Run service;
@@ -346,6 +425,7 @@ export WISSAI_MODE="public_classroom"
 export LOG_LEVEL="INFO"
 export MAX_UPLOAD_ROWS="5000"
 export DEMO_MAX_WINDOWS="25"
+export WISSAI_PROXY_TOKEN="<shared-random-proxy-token>"
 export CONFIRM_CLOUD_RUN_DEPLOY="YES"
 ```
 
@@ -370,10 +450,11 @@ Run the PowerShell deployment script:
 .\scripts\deploy_cloud_run.ps1
 ```
 
-The scripts build both images, push them, deploy the backend, capture the
-backend URL, deploy the frontend with `WISSAI_API_BASE_URL` set to that backend
-URL, and print both hosted URLs. They do not include secrets and the backend
-image copies only `Data/sample/` from the public data tree.
+The scripts build both images, push them, deploy the backend with
+`WISSAI_REQUIRE_PROXY_TOKEN=true`, capture the backend URL, deploy the frontend
+with server-only `WISSAI_API_BASE_URL` and `WISSAI_PROXY_TOKEN`, and print both
+hosted URLs. The backend image copies only `Data/sample/` from the public data
+tree. Do not commit the proxy token or place it in documentation.
 
 Run hosted smoke validation:
 
@@ -385,10 +466,11 @@ The hosted smoke test checks:
 
 - backend `/health`;
 - backend `/ready`;
-- backend `/api/v1/metadata`;
+- backend `/api/v1/metadata` direct without a proxy token returns 403;
 - frontend `/`;
-- frontend `/api/backend/health`;
-- replay through the backend and frontend proxy using synthetic sample CSV;
+- frontend `/health`;
+- frontend `/api/v1/metadata`;
+- replay through the frontend proxy using synthetic sample CSV;
 - replay response does not return raw EEG channel rows.
 
 Record the real deployment in a new file based on
@@ -435,6 +517,7 @@ Required GitHub variables:
 - `LOG_LEVEL`
 - `MAX_UPLOAD_ROWS`
 - `DEMO_MAX_WINDOWS`
+- `WISSAI_PROXY_TOKEN` as a secret, not a repository variable
 
 Manual inputs:
 
@@ -501,8 +584,9 @@ Streamlit cache issues:
 
 Hugging Face Spaces:
 
-- Use the same public dependency profile first.
+- Use the backend Docker Space behind the Vercel frontend proxy for the zero-budget review path.
 - Keep the synthetic sample and demo predictor as the default public path.
+- Keep `WISSAI_REQUIRE_PROXY_TOKEN=true` and docs disabled unless explicitly reviewing local docs.
 - Add model artefacts only through an approved public-safe artefact policy.
 
 Render:
@@ -514,7 +598,8 @@ Docker and managed containers:
 
 - The backend container runs FastAPI on port `8080`.
 - The frontend container runs Next.js on port `3000`.
-- Wire the frontend to the backend with `WISSAI_API_BASE_URL`.
+- Wire the frontend server to the backend with server-only `WISSAI_API_BASE_URL` and
+  `WISSAI_PROXY_TOKEN`.
 - Docker Compose is runtime-tested with backend, frontend, proxy, and replay smoke checks.
 - Keep TensorFlow out of public images unless approved artefacts require it.
 - Build images in CI as a readiness gate; do not push or deploy automatically until a release

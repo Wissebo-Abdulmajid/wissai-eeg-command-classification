@@ -180,8 +180,13 @@ npm ci
 npm run dev
 ```
 
-Open `http://localhost:3000`. The frontend uses a Next.js proxy at `/api/backend/...`, which
-forwards to `WISSAI_API_BASE_URL` and defaults to `http://localhost:8080`.
+Open `http://localhost:3000`. Browser code calls same-origin `/health`, `/ready`, and
+`/api/v1/*` routes. Next.js rewrites those requests to the server-side proxy at
+`/api/backend/*`, which forwards to the FastAPI backend configured by server-only
+`WISSAI_API_BASE_URL`.
+
+For local development, set `WISSAI_API_BASE_URL=http://localhost:8080` in the frontend server
+environment. Do not expose the backend URL or proxy token with `NEXT_PUBLIC_` variables.
 
 Frontend checks:
 
@@ -235,38 +240,55 @@ No secrets are required for public classroom mode.
 
 ## Deployment Direction
 
-WissAI now has runtime-tested Docker Compose and Kubernetes kind paths for the integrated public
-classroom platform: FastAPI backend, Next.js frontend, and optional Streamlit teaching interface.
-Streamlit remains available as a classroom dashboard, while the Next.js frontend is the
-production-facing surface foundation.
+WissAI now has a zero-budget public review deployment path and advanced container paths for the
+integrated public classroom platform: FastAPI backend, Next.js frontend, and optional Streamlit
+teaching interface. Streamlit remains available as a classroom dashboard, while the Next.js
+frontend is the production-facing surface foundation.
 
 The public deployment uses only the bundled synthetic sample data, Teaching Mode, replay-mode
 simulation, and `DemoPredictor`. It does not require private EEG data, private model binaries,
 notebooks, TensorFlow, or local Windows paths.
 
-The managed hosted launch path targets Google Cloud Run with two services:
+The selected zero-budget public review path is:
+
+- Vercel for the public Next.js frontend gateway.
+- Hugging Face Docker Space for the public-safe FastAPI backend runtime.
+- Browser requests to the Vercel domain only: `/health`, `/ready`, and `/api/v1/*`.
+- Next.js server proxy forwarding to Hugging Face with `X-WissAI-Proxy-Token`.
+- Direct protected Hugging Face backend calls rejected when `WISSAI_REQUIRE_PROXY_TOKEN=true`.
+
+Vercel must receive server-only `WISSAI_API_BASE_URL`, `WISSAI_PROXY_TOKEN`,
+`WISSAI_PROXY_MAX_BODY_BYTES`, and `NEXT_TELEMETRY_DISABLED`. Hugging Face must receive
+`APP_ENV=production`, public runtime limits, explicit allowed origins/hosts,
+`WISSAI_REQUIRE_PROXY_TOKEN=true`, `WISSAI_ENABLE_DOCS=false`, and the same
+`WISSAI_PROXY_TOKEN`. Supabase privileged keys and OpenAI keys are backend-only unless a future
+reviewed server-side route deliberately uses them. Supabase publishable/anon keys may be
+frontend-visible only after Row Level Security is designed and enforced.
+
+Cloud Run remains an advanced managed container path with two services:
 
 - backend image from the root `Dockerfile`, published to Artifact Registry as
   `<region>-docker.pkg.dev/<project>/<repository>/<backend-service>:<image-tag>`;
 - frontend image from `frontend/Dockerfile`, published as
   `<region>-docker.pkg.dev/<project>/<repository>/<frontend-service>:<image-tag>`;
-- frontend runtime variable `WISSAI_API_BASE_URL` set to the deployed backend URL.
+- frontend runtime variables `WISSAI_API_BASE_URL` and `WISSAI_PROXY_TOKEN` set server-side.
 
 Use [scripts/deploy_cloud_run.sh](scripts/deploy_cloud_run.sh) or
 [scripts/deploy_cloud_run.ps1](scripts/deploy_cloud_run.ps1) only after Google Cloud ownership,
 costs, APIs, authentication, and the Artifact Registry repository are confirmed. The scripts do not
 enable APIs or create paid resources automatically.
 
-After a hosted deployment, run:
+After a hosted Vercel/Hugging Face or managed container deployment, run:
 
 ```bash
 python scripts/smoke_hosted_platform.py --backend-url "<backend-url>" --frontend-url "<frontend-url>"
 ```
 
-No hosted production URL is claimed in this repository. Managed container or Kubernetes deployment
-still requires platform-specific image registry, ingress/TLS, monitoring, access control,
-operational alerting, an incident process, and release verification before any production
-reliability claim.
+No hosted production URL is claimed in this repository. The free path is a zero-budget public
+review deployment with enterprise-style boundaries, not a production SLA. Managed container or
+Kubernetes deployment still requires platform-specific image registry, ingress/TLS, monitoring,
+access control, operational alerting, an incident process, and release verification before any
+production reliability claim.
 
 Deployment details and verification steps are in [docs/deployment.md](docs/deployment.md).
 Screenshots should be added only after hosted deployment verification and must not show private
@@ -450,8 +472,9 @@ Important limitations are documented in [docs/limitations.md](docs/limitations.m
   parity, calibration checks, and experiment tracking.
 - Add model registry metadata, checksums, and promotion criteria.
 - Produce a formal evaluation report.
-- Verify and publish the Streamlit Community Cloud classroom demo URL.
-- Execute and record the first managed Cloud Run deployment after Google Cloud credentials and
+- Execute and record the first Vercel plus Hugging Face zero-budget public review deployment.
+- Keep Streamlit Community Cloud available as an optional classroom dashboard path.
+- Execute and record a managed Cloud Run deployment only after Google Cloud credentials and
   explicit cost/resource approval are available.
 - Add artefact hosting only after public-safe model release approval.
 - Add deployment hardening, monitoring, and operational runbooks.

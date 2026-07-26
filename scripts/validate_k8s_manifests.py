@@ -134,6 +134,11 @@ def _validate_configmap(documents: list[dict[str, Any]]) -> list[str]:
         "APP_ENV": "production",
         "WISSAI_MODE": "public_classroom",
         "LOG_LEVEL": "INFO",
+        "MAX_UPLOAD_ROWS": "5000",
+        "DEMO_MAX_WINDOWS": "25",
+        "WISSAI_REQUIRE_PROXY_TOKEN": "true",
+        "WISSAI_ENABLE_DOCS": "false",
+        "WISSAI_PROXY_TOKEN": "local-k8s-proxy-token",
     }
     data = configmap.get("data", {})
     for key, expected in expected_values.items():
@@ -215,6 +220,19 @@ def _env_value(container: dict[str, Any], name: str) -> str | None:
     return None
 
 
+def _env_config_key_ref(container: dict[str, Any], name: str) -> tuple[str, str] | None:
+    env = container.get("env", [])
+    for entry in env:
+        if entry.get("name") != name:
+            continue
+        ref = entry.get("valueFrom", {}).get("configMapKeyRef", {})
+        ref_name = ref.get("name")
+        ref_key = ref.get("key")
+        if isinstance(ref_name, str) and isinstance(ref_key, str):
+            return ref_name, ref_key
+    return None
+
+
 def _validate_api_deployment(documents: list[dict[str, Any]]) -> list[str]:
     errors: list[str] = []
     deployment = _find_named_kind(documents, "Deployment", "wissai-api")
@@ -257,6 +275,17 @@ def _validate_frontend_deployment(documents: list[dict[str, Any]]) -> list[str]:
             "Deployment/wissai-frontend must set WISSAI_API_BASE_URL to "
             f"{EXPECTED_FRONTEND_API_BASE_URL}"
         )
+
+    token_ref = _env_config_key_ref(frontend_container, "WISSAI_PROXY_TOKEN")
+    if token_ref != ("wissai-api-config", "WISSAI_PROXY_TOKEN"):
+        errors.append(
+            "Deployment/wissai-frontend must read WISSAI_PROXY_TOKEN from "
+            "ConfigMap/wissai-api-config key WISSAI_PROXY_TOKEN for local kind validation"
+        )
+
+    max_body_bytes = _env_value(frontend_container, "WISSAI_PROXY_MAX_BODY_BYTES")
+    if max_body_bytes != "1000000":
+        errors.append("Deployment/wissai-frontend must set WISSAI_PROXY_MAX_BODY_BYTES=1000000")
 
     return errors
 

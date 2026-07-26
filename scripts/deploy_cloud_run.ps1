@@ -16,6 +16,7 @@
 #   LOG_LEVEL
 #   MAX_UPLOAD_ROWS
 #   DEMO_MAX_WINDOWS
+#   WISSAI_PROXY_TOKEN
 #   CONFIRM_CLOUD_RUN_DEPLOY=YES
 #
 # Example values:
@@ -30,6 +31,7 @@
 #   $env:LOG_LEVEL="INFO"
 #   $env:MAX_UPLOAD_ROWS="5000"
 #   $env:DEMO_MAX_WINDOWS="25"
+#   $env:WISSAI_PROXY_TOKEN="<shared-random-proxy-token>"
 #   $env:CONFIRM_CLOUD_RUN_DEPLOY="YES"
 #
 # If APIs or the Artifact Registry repository are missing, run the required
@@ -75,6 +77,7 @@ $WissaiMode = Require-Env "WISSAI_MODE"
 $LogLevel = Require-Env "LOG_LEVEL"
 $MaxUploadRows = Require-Env "MAX_UPLOAD_ROWS"
 $DemoMaxWindows = Require-Env "DEMO_MAX_WINDOWS"
+$WissaiProxyToken = Require-Env "WISSAI_PROXY_TOKEN"
 $ConfirmDeploy = Require-Env "CONFIRM_CLOUD_RUN_DEPLOY"
 
 if ($ConfirmDeploy -ne "YES") {
@@ -123,7 +126,7 @@ Invoke-Checked "docker" @("push", $BackendImage)
 Write-Host "Pushing frontend image..."
 Invoke-Checked "docker" @("push", $FrontendImage)
 
-$BackendEnvVars = "APP_ENV=$AppEnv,WISSAI_MODE=$WissaiMode,LOG_LEVEL=$LogLevel,MAX_UPLOAD_ROWS=$MaxUploadRows,DEMO_MAX_WINDOWS=$DemoMaxWindows"
+$BackendEnvVars = "APP_ENV=$AppEnv,WISSAI_MODE=$WissaiMode,LOG_LEVEL=$LogLevel,MAX_UPLOAD_ROWS=$MaxUploadRows,DEMO_MAX_WINDOWS=$DemoMaxWindows,WISSAI_REQUIRE_PROXY_TOKEN=true,WISSAI_ENABLE_DOCS=false,WISSAI_ALLOWED_HOSTS=*.run.app,WISSAI_PROXY_TOKEN=$WissaiProxyToken"
 
 Write-Host "Deploying backend Cloud Run service: $BackendServiceName"
 $BackendDeployArgs = @(
@@ -149,7 +152,7 @@ if ([string]::IsNullOrWhiteSpace($BackendUrl)) {
 }
 
 Write-Host "Deploying frontend Cloud Run service: $FrontendServiceName"
-$FrontendEnvVars = "WISSAI_API_BASE_URL=$BackendUrl,NODE_ENV=production"
+$FrontendEnvVars = "WISSAI_API_BASE_URL=$BackendUrl,WISSAI_PROXY_TOKEN=$WissaiProxyToken,WISSAI_PROXY_MAX_BODY_BYTES=1000000,NODE_ENV=production,NEXT_TELEMETRY_DISABLED=1"
 $FrontendDeployArgs = @(
     "run", "deploy", $FrontendServiceName,
     "--image", $FrontendImage,

@@ -41,7 +41,12 @@ def test_frontend_k8s_contract_is_declared() -> None:
 
     pod_spec = deployment["spec"]["template"]["spec"]
     container = pod_spec["containers"][0]
-    env = {entry["name"]: entry["value"] for entry in container["env"]}
+    env = {entry["name"]: entry.get("value") for entry in container["env"] if "value" in entry}
+    value_from_env = {
+        entry["name"]: entry.get("valueFrom", {})
+        for entry in container["env"]
+        if "valueFrom" in entry
+    }
 
     assert pod_spec["securityContext"]["runAsNonRoot"] is True
     assert any(port["containerPort"] == EXPECTED_FRONTEND_PORT for port in container["ports"])
@@ -49,6 +54,10 @@ def test_frontend_k8s_contract_is_declared() -> None:
     assert container["readinessProbe"]["httpGet"]["path"] == "/"
     assert container["livenessProbe"]["httpGet"]["path"] == "/"
     assert env["WISSAI_API_BASE_URL"] == EXPECTED_FRONTEND_API_BASE_URL
+    assert value_from_env["WISSAI_PROXY_TOKEN"]["configMapKeyRef"] == {
+        "name": "wissai-api-config",
+        "key": "WISSAI_PROXY_TOKEN",
+    }
 
 
 def test_backend_service_port_matches_frontend_cluster_url() -> None:

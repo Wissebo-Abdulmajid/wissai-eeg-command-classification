@@ -7,9 +7,6 @@ import type {
   TeachingLessonsResponse,
 } from "@/lib/types";
 
-const FRONTEND_API_BASE =
-  process.env.NEXT_PUBLIC_WISSAI_FRONTEND_API_BASE_URL ?? "/api/backend";
-
 type RequestOptions = {
   method?: "GET" | "POST";
   body?: unknown;
@@ -26,7 +23,7 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const response = await fetch(`${FRONTEND_API_BASE}${path}`, {
+  const response = await fetch(path, {
     method: options.method ?? "GET",
     headers:
       options.body === undefined
@@ -41,8 +38,11 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   if (!response.ok) {
     let detail = `${response.status} ${response.statusText}`;
     try {
-      const payload = (await response.json()) as { detail?: string };
-      detail = payload.detail ?? detail;
+      const payload = (await response.json()) as {
+        detail?: string;
+        error?: { message?: string };
+      };
+      detail = payload.detail ?? payload.error?.message ?? detail;
     } catch {
       // Preserve the status text when the backend does not return JSON.
     }
