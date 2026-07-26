@@ -3,6 +3,7 @@ FROM node:20-alpine AS deps
 WORKDIR /app
 
 COPY package.json package-lock.json ./
+COPY scripts/patch-legacy-minimatch.cjs ./scripts/patch-legacy-minimatch.cjs
 RUN npm ci
 
 FROM node:20-alpine AS builder
